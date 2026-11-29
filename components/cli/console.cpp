@@ -37,6 +37,8 @@
 #include "hardware.h"
 #include "sd_card.h"
 #include "touch.h"
+#include "frontlight.h"
+#include "keypad.h"
 #include "ota_cmd.h"
 #include "sd_cmd.h"
 #include "epd_cmd.h"
@@ -273,19 +275,38 @@ int CmdVersion(int, char **) {
     return 0;
 }
 
+// The board's devices only: a section for each one it has.
 int CmdHwInfo(int, char **) {
+    const boards::Board &b = boards::kBoard;
     hardware::PrintInfo();
     boards::PrintClock();
-    printf("[battery]\n");
-    battery::PrintInfo();
-    printf("[epd]\n");
-    epd::PrintInfo();
-    printf("[touch]\n");
-    touch::PrintInfo();
-    printf("[sd card]\n");
-    sd_card::PrintInfo();
-    printf("[led]\n");
-    PrintLedInfo();
+    if (b.battery != boards::BatteryType::kNone || b.power_pins.charger_status != boards::kNoPin ||
+        b.power_pins.usb_present != boards::kNoPin) {
+        printf("[battery]\n");
+        battery::PrintInfo();
+    }
+    if (b.display != boards::DisplayType::kNone) {
+        printf("[epd]\n");
+        epd::PrintInfo();
+    }
+    if (b.touch != boards::TouchType::kNone) {
+        printf("[touch]\n");
+        touch::PrintInfo();
+    }
+    if (b.has_sd_card) {
+        printf("[sd card]\n");
+        sd_card::PrintInfo();
+    }
+    if (b.has_frontlight) {
+        printf("[frontlight]\n");
+        frontlight::PrintInfo();
+    }
+    if (b.led != boards::LedType::kNone) {
+        printf("[led]\n");
+        PrintLedInfo();
+    }
+    printf("[keys]\n");
+    keypad::PrintInfo();
     return 0;
 }
 

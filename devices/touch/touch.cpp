@@ -221,8 +221,12 @@ void PrintInfo() {
                (config.switch1 & 0x08) != 0 ? ", X/Y swapped" : "");
     }
     const Snapshot s = GetSnapshot();
-    printf("frames     %lu new, %lu read errors; home %s\n", static_cast<unsigned long>(s.frames),
-           static_cast<unsigned long>(s.errors), home ? "touched" : "not touched");
+    printf("frames     %lu new, %lu read errors", static_cast<unsigned long>(s.frames),
+           static_cast<unsigned long>(s.errors));
+    if (boards::kBoard.HasHomeKey()) {
+        printf("; home %s", home ? "touched" : "not touched");
+    }
+    printf("\n");
 }
 
 }  // namespace touch

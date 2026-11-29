@@ -50,6 +50,10 @@ void NoteEject();
 // The port in use.
 Mode GetMode();
 
+// Init ran: the board has native USB (not the Sticky: its console is on
+// UART0 through a USB-UART bridge).
+bool Active();
+
 // A host talks to the port: Serial/JTAG SOF frames, or TinyUSB configured
 // and not suspended. A charger alone is no host.
 bool HostConnected();

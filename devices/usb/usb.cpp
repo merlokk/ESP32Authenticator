@@ -694,6 +694,8 @@ void NoteEject() {
     }
 }
 
+bool Active() { return port != Port::kNone; }
+
 bool HostConnected() {
     switch (port) {
         case Port::kJtag: return usb_serial_jtag_is_connected();

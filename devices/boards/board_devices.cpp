@@ -115,6 +115,12 @@ esp_err_t Init() {
                      static_cast<gpio_num_t>(kBoard.i2c.sda));
     }
     if (kBoard.touch != TouchType::kNone && kBoard.TouchHasOwnBus()) {
+        // Its pull-ups sit on the touch rail (Sticky): the rail on before the
+        // bus starts, or it starts with both lines low.
+        if (kBoard.touch_pins.power_enable != kNoPin) {
+            OutputLevel(kBoard.touch_pins.power_enable, kBoard.touch_pins.power_active_high ? 1 : 0);
+            vTaskDelay(pdMS_TO_TICKS(10));
+        }
         touch_i2c_bus.Init(static_cast<gpio_num_t>(kBoard.touch_i2c.scl),
                            static_cast<gpio_num_t>(kBoard.touch_i2c.sda));
     }

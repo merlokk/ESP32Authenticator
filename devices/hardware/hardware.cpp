@@ -436,8 +436,12 @@ void PrintRuntimeLines() {
     }
     // A host talking to the port (devices/usb), opened or not. A charger
     // alone is no host.
-    printf("usb        %s, %s\n", usb::Name(usb::GetMode()),
-           usb::HostConnected() ? "connected to a host" : "no host");
+    if (usb::Active()) {
+        printf("usb        %s, %s\n", usb::Name(usb::GetMode()),
+               usb::HostConnected() ? "connected to a host" : "no host");
+    } else {
+        printf("usb        no native USB (console on UART0)\n");
+    }
     const esp_reset_reason_t reason = esp_reset_reason();
     printf("reset      %s (%d)\n", ResetReasonName(reason), static_cast<int>(reason));
     const int64_t up = esp_timer_get_time() / 1000000;

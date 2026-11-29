@@ -189,8 +189,7 @@ void PrintInfo() {
         const auto id = static_cast<boards::ButtonId>(i);
         const Key *k = Find(id);
         if (k == nullptr) {
-            printf("%-10s none\n", boards::Name(id));
-            continue;
+            continue;  // not on this board
         }
         const uint32_t held = HeldMs(id);
         if (k->touch_key) {
