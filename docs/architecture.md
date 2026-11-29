@@ -416,7 +416,12 @@ peripheral rail, high (`power.holdRail`): on the battery the board's power drops
 cold boot, RTC memory lost); `power::Boot()` drives them to the same levels
 and releases them first thing at boot. A sleep
 the chip refuses (`esp_deep_sleep_try_to_start` returns): a restart, not a
-drain at full current. A wake is a reboot: the screens, the PIN again,
+drain at full current. Sticky (active-high switches): SD and touch held low,
+the panel's switch high, the charger's CE low. It cuts its own power instead
+(`OffWayFor`, pure): the latch cleared (`boards::CutPower`) on the battery
+with no key kept and no timer wake: the rail drops, only the RTC keeps
+running, Power boots it afresh; on USB power (GPIO9, VBUS / 2) the rail
+stays, so deep sleep, as after a cut that left it running a second. A wake is a reboot: the screens, the PIN again,
 unless the key was kept. Kept key (`power.keepPinHours`, not after Power x3
 or `off lock`): right before the sleep the vault key (`vault::CopyKey`) goes
 into RTC memory (`RTC_NOINIT`: kept in deep sleep and resets, lost with the
@@ -430,7 +435,8 @@ whoever holds the device could read it (as the 6-digit PIN can be brute-
 forced offline from the files today). Idle (`power.idleMinutes`, read live):
 a task checks every 5 s; activity is any key event, a touch press, BLE
 typing, a FIDO2 request (start and end), a web request. On USB power (a
-host: Serial/JTAG SOF or TinyUSB configured; or the charger charging)
+host: Serial/JTAG SOF or TinyUSB configured; the charger charging; or the
+board's VBUS line, `battery::UsbPower`, Sticky GPIO9)
 `power.idleMinutesUsb` applies instead (default 0: never); unplugged, the
 battery's idle time starts then. The pairing window keeps it on and the idle
 time starts when it ends. The same task turns the frontlight off after

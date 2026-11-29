@@ -4,7 +4,9 @@
 // the panel showing a wallpaper (ui::ShowWallpaper), woken by the Power
 // button, which boots afresh. Nothing decrypted survives, but for a secret
 // handed to Keep (the vault key, config.json power.keepPinHours): RTC memory
-// through that one sleep, good for that many hours from it.
+// through that one sleep, good for that many hours from it. The Sticky cuts
+// its own power with its latch instead, on the battery with nothing kept
+// (OffWayFor, power_logic.h); Power switches it on.
 //
 // Off on its own after power.idleMinutes with nothing done (NoteActivity);
 // a USB host (the console) or the BLE pairing window keeps it on.
@@ -49,7 +51,8 @@ bool TakeKept(void *data, size_t size);
 
 // Frontlight and BLE off, the wallpaper (the screen as it was if there is
 // none), the panel asleep, waits for Power to be released, the sleep hook,
-// deep sleep. A sleep the chip refuses: a restart.
+// the power latch cut where OffWayFor says so, else (or still running a
+// second after it) deep sleep. A sleep the chip refuses: a restart.
 [[noreturn]] void Off(bool lock, uint32_t wake_seconds);
 
 }  // namespace power

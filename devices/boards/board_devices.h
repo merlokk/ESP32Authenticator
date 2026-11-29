@@ -18,6 +18,13 @@ namespace boards {
 // app_main.
 esp_err_t Init();
 
+// The board has a power latch (Sticky): CutPower can switch it off.
+bool HasPowerLatch();
+
+// The latch cleared (hold low, a rising edge): the 3.3 V rail drops once
+// Power is up, on the battery; on USB power it stays and this returns.
+void CutPower();
+
 // app_main is done: the LED goes to "ready" (green, breathing, idle ceiling).
 void BootDone();
 

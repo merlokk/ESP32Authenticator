@@ -333,6 +333,13 @@ esp_err_t Init() {
         io.intr_type = GPIO_INTR_DISABLE;
         gpio_config(&io);
     }
+    if (pp.usb_present != boards::kNoPin) {
+        // VBUS / 2 through 5.1 k / 5.1 k: driven both ways, no pull.
+        const auto vbus = static_cast<gpio_num_t>(pp.usb_present);
+        gpio_reset_pin(vbus);
+        gpio_set_direction(vbus, GPIO_MODE_INPUT);
+        gpio_set_pull_mode(vbus, GPIO_FLOATING);
+    }
     if (boards::kBoard.battery == boards::BatteryType::kNone) {
         return ESP_OK;
     }
@@ -372,6 +379,14 @@ Charge ChargeState() {
     const bool high = gpio_get_level(static_cast<gpio_num_t>(stat)) != 0;
     return high != boards::kBoard.power_pins.charger_status_active_low ? Charge::kCharging
                                                                        : Charge::kNotCharging;
+}
+
+Usb UsbPower() {
+    const int8_t pin = boards::kBoard.power_pins.usb_present;
+    if (pin == boards::kNoPin) {
+        return Usb::kUnknown;
+    }
+    return gpio_get_level(static_cast<gpio_num_t>(pin)) != 0 ? Usb::kPresent : Usb::kAbsent;
 }
 
 int Level() {
@@ -419,6 +434,10 @@ void PrintInfo() {
             printf("charging   no (GPIO%d %s: no charger, or full)\n", b.power_pins.charger_status,
                    b.power_pins.charger_status_active_low ? "high" : "low");
             break;
+    }
+    if (UsbPower() != Usb::kUnknown) {
+        printf("usb power  %s (GPIO%d)\n", UsbPower() == Usb::kPresent ? "yes" : "no",
+               b.power_pins.usb_present);
     }
 }
 

@@ -2,8 +2,8 @@
 
 // The board's battery: voltage and level from the fuel gauge (CW2017 on the
 // X4 Pro, cw2017_logic.h; BQ27220 on the Sticky, bq27220_logic.h, read only),
-// charging from the charger's STAT line. Without
-// either, the readout says so.
+// charging from the charger's STAT line, USB power from a VBUS divider
+// (Sticky GPIO9). Without them, the readout says so.
 
 #include <cstdint>
 
@@ -35,6 +35,14 @@ bool GaugeReady();
 esp_err_t Read(Reading *out);
 
 Charge ChargeState();
+
+enum class Usb : uint8_t {
+    kUnknown,  // no VBUS line (X4 Pro: usb::HostConnected and STAT tell)
+    kPresent,  // 5 V on the USB-C port: a host or a charger
+    kAbsent,
+};
+
+Usb UsbPower();
 
 // 0..100 for the BLE Battery Level, -1 without a reading.
 int Level();

@@ -7,12 +7,16 @@
 // controller stays in its deep sleep; the frontlight's PWM pins held low
 // (isolated, they would float). Unlike FreeInk, the peripheral rail (GPIO1)
 // held high (`hold_rail`, config power.holdRail): on the battery the board's
-// power drops without it, a cold boot that loses RTC memory (measured). Boot releases the same pins (driven to
-// the same levels first) before any driver touches them. Wake: the Power
-// button (RTC ext1, low).
+// power drops without it, a cold boot that loses RTC memory (measured). On
+// the Sticky (active-high switches, hardware-sticky.md#power): SD and touch
+// held low (off), the panel's switch high (its controller asleep, as Seeed's
+// sleep), the charger's CE low (it must not float: charging goes on). Boot
+// releases the same pins (driven to the same levels first) before any
+// driver touches them. Wake: the Power button (RTC ext1, low).
 //
-// Also: when idling turns it off (IdleOff), and the record that keeps a
-// secret (the vault key) through one deep sleep (Kept).
+// Also: when idling turns it off (IdleOff), deep sleep or a cut power latch
+// (OffWayFor), and the record that keeps a secret (the vault key) through
+// one deep sleep (Kept).
 
 #include <cstddef>
 #include <cstdint>
@@ -26,7 +30,7 @@ struct Hold {
     uint8_t level;
 };
 
-inline constexpr size_t kMaxHolds = 6;
+inline constexpr size_t kMaxHolds = 8;
 
 struct Holds {
     Hold items[kMaxHolds] = {};
@@ -45,15 +49,29 @@ constexpr Holds SleepHolds(const boards::Board &b, bool hold_rail = true) {
         out.Add(b.power_pins.peripheral_rail, 1);
     }
     out.Add(b.display_pins.reset, 1);
-    out.Add(b.sd_pins.power_enable, 1);
-    out.Add(b.touch_pins.power_enable, 1);
+    out.Add(b.display_pins.power_enable, 1);  // active high
+    out.Add(b.sd_pins.power_enable, b.sd_pins.power_active_high ? 0 : 1);
+    out.Add(b.touch_pins.power_enable, b.touch_pins.power_active_high ? 0 : 1);
     out.Add(b.frontlight_pins.cool, 0);
     out.Add(b.frontlight_pins.warm, 0);
+    out.Add(b.power_pins.charger_enable, 0);  // active low: charge
     return out;
 }
 
-// The idle minutes in force: on USB power (a host, or the charger charging)
-// its own (default never), else the battery's.
+// How Off ends. A board with a power latch (the Sticky) cuts its own power:
+// nothing runs, nothing survives but the RTC's time, Power starts it afresh.
+// Deep sleep instead where the cut would not hold or would lose something:
+// on USB power (5 V keeps the rail on through a diode), a secret kept for
+// the wake (power.keepPinHours), a timer wake asked for (tests).
+enum class OffWay : uint8_t { kDeepSleep, kCut };
+
+constexpr OffWay OffWayFor(bool has_latch, bool usb_power, bool kept, uint32_t wake_seconds) {
+    return has_latch && !usb_power && !kept && wake_seconds == 0 ? OffWay::kCut
+                                                                 : OffWay::kDeepSleep;
+}
+
+// The idle minutes in force: on USB power (a host, the charger charging, or
+// the board's VBUS line) its own (default never), else the battery's.
 constexpr uint16_t IdleMinutes(bool on_usb, uint16_t on_battery, uint16_t on_usb_power) {
     return on_usb ? on_usb_power : on_battery;
 }

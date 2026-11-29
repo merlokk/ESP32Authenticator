@@ -8,6 +8,7 @@
 #include "unity.h"
 #include "wallpaper_logic.h"
 #include "dev_board.h"
+#include "sticky.h"
 #include "x4_pro.h"
 
 namespace {
@@ -168,6 +169,29 @@ void test_power_sleep_holds(void) {
     TEST_ASSERT_EQUAL_size_t(0, power::SleepHolds(none).size);
 }
 
+void test_power_sleep_holds_sticky(void) {
+    // Active-high switches: SD and touch held low (off), the panel's high;
+    // the charger's CE low (charging goes on); no rail, no frontlight.
+    constexpr boards::Sticky b;
+    constexpr power::Holds h = power::SleepHolds(b);
+    TEST_ASSERT_EQUAL_size_t(5, h.size);
+    const int8_t pins[] = {17, 47, 10, 42, 39};
+    const uint8_t levels[] = {1, 1, 0, 0, 0};
+    for (size_t i = 0; i < 5; ++i) {
+        TEST_ASSERT_EQUAL_INT8(pins[i], h.items[i].pin);
+        TEST_ASSERT_EQUAL_UINT8(levels[i], h.items[i].level);
+    }
+}
+
+void test_power_off_way(void) {
+    using power::OffWay;
+    TEST_ASSERT_TRUE(OffWay::kCut == power::OffWayFor(true, false, false, 0));
+    TEST_ASSERT_TRUE(OffWay::kDeepSleep == power::OffWayFor(false, false, false, 0));  // X4 Pro
+    TEST_ASSERT_TRUE(OffWay::kDeepSleep == power::OffWayFor(true, true, false, 0));    // USB: the rail stays
+    TEST_ASSERT_TRUE(OffWay::kDeepSleep == power::OffWayFor(true, false, true, 0));    // a kept PIN
+    TEST_ASSERT_TRUE(OffWay::kDeepSleep == power::OffWayFor(true, false, false, 30));  // a timer wake
+}
+
 void test_power_idle_off(void) {
     TEST_ASSERT_FALSE(power::IdleOff(10 * 60000, 0, 0, false));  // 0: never
     TEST_ASSERT_FALSE(power::IdleOff(10 * 60000 - 1, 0, 10, false));
@@ -234,6 +258,8 @@ void RegisterWallpaperTests(void) {
     RUN_TEST(test_wallpaper_grey_levels);
     RUN_TEST(test_epd_grey_tables);
     RUN_TEST(test_power_sleep_holds);
+    RUN_TEST(test_power_sleep_holds_sticky);
+    RUN_TEST(test_power_off_way);
     RUN_TEST(test_power_idle_off);
     RUN_TEST(test_power_light_idle);
     RUN_TEST(test_power_kept_secret);

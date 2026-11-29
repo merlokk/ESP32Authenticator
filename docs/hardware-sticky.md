@@ -111,7 +111,8 @@ on our unit 2026-11-29: console, SSD1677 (detected as the default: FLG reads
 needed:
 
 - Battery: done, the BQ27220 read only (firmware 0x2002, sealed; our unit: 750
-  of 750 mAh, design 7500 raw: x10 for R46); USB present (GPIO9) not read yet.
+  of 750 mAh, design 7500 raw: x10 for R46); USB present (GPIO9, a plain
+  input) read: `battery`, and USB power for the idle time.
 - Display: SSD1677 (ours: FLG / VER read 0xff, works) or SSD2677: driver
   written from Seeed's `ssd2677.c` (found by VER byte 0 = 0x07; 2 bits a
   pixel, temperature waveforms, grey), not yet seen on a unit: the row order
@@ -124,8 +125,10 @@ needed:
   flash`.
 - Flash: 32 MB needs 4-byte addressing on quad flash (ESP-IDF: experimental);
   else use 16 MB of it. Our own partition table (no stock one to keep).
-- Power-off: the latch (real off, RTC alarm or Power to start; the vault key
-  is lost) or deep sleep as now.
+- Power-off: done, not yet tried on the battery. The latch is cut on the
+  battery with no PIN kept (`power.keepPinHours` 0, or locked): a real off,
+  Power to start; else deep sleep (on USB: tried, woken by reset). The RTC
+  alarm as a start: not used.
 - Extras (optional): buzzer for FIDO2 presence, IMU, SHT40, microphone.
 
 ## Stock firmware

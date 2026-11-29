@@ -41,17 +41,22 @@ void OutputLevel(int8_t pin, int level) {
     gpio_set_level(g, level);
 }
 
+// The latch's D, then a rising edge on its clock: Q follows D.
+void ClockLatch(int hold) {
+    const PowerPins &p = kBoard.power_pins;
+    OutputLevel(p.power_hold, hold);
+    OutputLevel(p.power_lock, 0);
+    esp_rom_delay_us(10);
+    gpio_set_level(static_cast<gpio_num_t>(p.power_lock), 1);
+}
+
 // The power latch (Sticky): D = hold high, then a rising edge on its clock.
 // Until then the board runs only while Power is held (or on USB).
 void LatchPower() {
     const PowerPins &p = kBoard.power_pins;
-    if (p.power_hold == kNoPin) {
-        return;
+    if (p.power_hold != kNoPin) {
+        ClockLatch(1);
     }
-    OutputLevel(p.power_hold, 1);
-    OutputLevel(p.power_lock, 0);
-    esp_rom_delay_us(10);
-    gpio_set_level(static_cast<gpio_num_t>(p.power_lock), 1);
 }
 
 bool HasPcf8563Driver() {
@@ -72,6 +77,14 @@ void PrintUtc(const char *label, int64_t utc_us) {
 }
 
 }  // namespace
+
+bool HasPowerLatch() { return kBoard.power_pins.power_hold != kNoPin; }
+
+void CutPower() {
+    if (HasPowerLatch()) {
+        ClockLatch(0);
+    }
+}
 
 esp_err_t Init() {
     LatchPower();

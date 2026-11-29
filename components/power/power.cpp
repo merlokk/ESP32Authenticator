@@ -7,6 +7,7 @@
 #include "battery.h"
 #include "ble.h"
 #include "board.h"
+#include "board_devices.h"
 #include "clock_math.h"
 #include "config.h"
 #include "driver/gpio.h"
@@ -73,10 +74,22 @@ void Task(void *) { Off(request_lock, request_wake_s); }
 // starts when it ends.
 bool Held() { return ble::PairingSecondsLeft() > 0; }
 
-// USB power: a host (the console, a PC), or the charger charging. A charger
-// with a full cell looks like the battery (no VBUS line to read).
+// USB power: the VBUS line where the board has one (Sticky), else a host
+// (the console, a PC) or the charger charging: without VBUS a charger with
+// a full cell looks like the battery.
 bool OnUsb() {
-    return usb::HostConnected() || battery::ChargeState() == battery::Charge::kCharging;
+    return battery::UsbPower() == battery::Usb::kPresent || usb::HostConnected() ||
+           battery::ChargeState() == battery::Charge::kCharging;
+}
+
+// The latch cut (OffWayFor): on the battery the rail drops at once (Power is
+// up). Still running after a second: USB came, or Power is down again.
+void TryCut() {
+    ESP_LOGI(TAG, "power cut");
+    vTaskDelay(pdMS_TO_TICKS(20));  // the line out on the console
+    boards::CutPower();
+    vTaskDelay(pdMS_TO_TICKS(1000));
+    ESP_LOGW(TAG, "still powered after the cut (USB, or Power held): deep sleep");
 }
 
 void IdleTask(void *) {
@@ -218,6 +231,10 @@ void Off(bool lock, uint32_t wake_seconds) {
     Zero(&rtc_kept, sizeof rtc_kept);
     if (sleep_hook != nullptr) {
         sleep_hook(lock);
+    }
+    const bool kept = rtc_kept.magic == kKeptMagic;
+    if (OffWayFor(boards::HasPowerLatch(), OnUsb(), kept, wake_seconds) == OffWay::kCut) {
+        TryCut();  // a return: deep sleep after all (the latch stays clear)
     }
     const gpio_num_t power = PowerPin();
     const Holds holds = SleepHolds(boards::kBoard, config::Get().power.hold_rail);
