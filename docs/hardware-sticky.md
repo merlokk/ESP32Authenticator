@@ -11,7 +11,7 @@ nothing here is measured on a unit yet.
 | Item | Value |
 |---|---|
 | MCU | ESP32-S3R8 (bare chip, 8 MB octal PSRAM inside), 40 MHz crystal, chip antenna ECT818000500 |
-| Flash | 32 MB W25Q256JVEIQ, quad, 3.3 V (VDD_SPI) |
+| Flash | 32 MB W25Q256JVEIQ (JEDEC 0xef/0x4019 on our unit), quad, 3.3 V: VDD_SPI forced by eFuse |
 | Radio | 2.4 GHz Wi-Fi, BLE 5.0 |
 | Display | 3.97" e-ink, 800×480 B/W, 4 grey levels, 235 PPI; SSD1677 or SSD2677 (detected); 24-pin FPC, booster on the board (GDR / RESE), BS1 low: 4-wire SPI |
 | Touch | GT911 capacitive, own I2C bus, own power switch |
@@ -61,7 +61,7 @@ nothing here is measured on a unit yet.
 | 42 | Touch power enable | active-HIGH (TPS22916) |
 | 43 | UART0 TX | 499 R, to the CH343P |
 | 44 | UART0 RX | |
-| 45 | `PWR_HOLD` | the latch's D; boot-strap (VDD_SPI: must be LOW at reset, the flash is 3.3 V) |
+| 45 | `PWR_HOLD` | the latch's D; boot-strap (VDD_SPI), ignored: the eFuse forces 3.3 V (our unit) |
 | 46 | `PWR_LOCK` | the latch's clock (rising edge), 1 M pull-down; boot-strap |
 | 47 | EPD power enable | active-HIGH (TPS22916) |
 | 48 | Buzzer | active-HIGH, 100 k pull-down |
@@ -118,8 +118,14 @@ the SD CS high before the panel starts. Still needed:
 - Flash: 32 MB needs 4-byte addressing on quad flash (ESP-IDF: experimental);
   else use 16 MB of it. Our own partition table (no stock one to keep).
 - Power-off: the latch (real off, RTC alarm or Power to start; the vault key
-  is lost) or deep sleep as now. GPIO45 never HIGH at a chip reset.
+  is lost) or deep sleep as now.
 - Extras (optional): buzzer for FIDO2 presence, IMU, SHT40, microphone.
+
+## Stock firmware
+
+Our unit: `reterminal_template` 1.2.0 (Seeedash, ESP-IDF v5.4), its own 32 MB
+table (app0 / app1 6 MB each, two LittleFS: fonts and apps); backup and
+details: [originalfw-sticky/README.md](../originalfw-sticky/README.md).
 
 ## Sources
 

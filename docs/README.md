@@ -20,4 +20,5 @@ relative to the repository root.
 | [sources.md](sources.md) | Reference projects (local paths + git) |
 
 Elsewhere: [utils/README.md](../utils/README.md) (board scripts),
-[originalfw/README.md](../originalfw/README.md) (stock firmware backup).
+[originalfw/README.md](../originalfw/README.md) (X4 Pro stock firmware backup),
+[originalfw-sticky/README.md](../originalfw-sticky/README.md) (reTerminal Sticky stock firmware backup).
