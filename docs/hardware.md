@@ -1,6 +1,7 @@
 # Hardware — XTEINK X4 Pro
 
-Not the ESP32-C3 XTEINK X4: the X4 Pro is a different board.
+Not the ESP32-C3 XTEINK X4: the X4 Pro is a different board. The second
+board, Seeed reTerminal Sticky: [hardware-sticky.md](hardware-sticky.md).
 
 ## Specs
 

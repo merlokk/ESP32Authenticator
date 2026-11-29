@@ -3,6 +3,7 @@
 <img src="img/device.jpg" width="300" align="right">
 
 A password manager and a FIDO2 / U2F security key on the XTEINK X4 Pro.
+(The Seeed reTerminal Sticky is planned as a second device.)
 It types logins, passwords and TOTP codes into a computer or a phone as a
 Bluetooth keyboard, and signs in to sites as a Bluetooth FIDO2 key.
 

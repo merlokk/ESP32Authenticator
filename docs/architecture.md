@@ -191,6 +191,7 @@ has its pins) is a `static_assert` and a host test.
 |---|---|
 | `DevBoard` (`dev_board.h`) | bare ESP32-S3 dev board (YD-ESP32-S3 type): BOOT = Left on GPIO0, WS2812 on GPIO48, no RTC |
 | `X4Pro` (`x4_pro.h`) | XTEINK X4 Pro, pins from [hardware.md](hardware.md) |
+| `Sticky` (planned) | Seeed reTerminal Sticky: [hardware-sticky.md](hardware-sticky.md#porting) |
 
 `board_devices.h` carries it out: `boards::Init()` (LED, peripheral rail
 high, I2C bus, the clock: BM8563 if found, else the timer), `I2c()`, `Clock()`, `Button(id)`, `PrintInfo()`
@@ -792,7 +793,8 @@ account on the authentication server (`config.json` `server.host`).
   signed by the device's key). The access token stays in PSRAM until
   `expires_in` (30 s early: signed in again), never logged; a 401 signs in
   again once.
-- Status: `POST /api/device/status` (`firmware`, `board` `x4pro` / `dev`,
+- Status: `POST /api/device/status` (`firmware`, `board` `x4pro` / `dev`
+  (`sticky` planned),
   `mac`, `wifi`, `ble`, `battery`, `uptime`, `time`, the stores' header
   versions `passwordsVersion` / `passkeysVersion`, the phrase's `seedId`),
   signed in first. Its

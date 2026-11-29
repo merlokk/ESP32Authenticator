@@ -1,6 +1,8 @@
 # ESP32Authenticator
 
 Hardware authenticator built on the **XTEINK X4 Pro Pocket eReader** (ESP32-S3).
+Second board, planned: **Seeed reTerminal Sticky** (ESP32-S3,
+[hardware-sticky.md](docs/hardware-sticky.md)).
 Firmware: C/C++ on **ESP-IDF**.
 
 ## Overview
@@ -48,6 +50,7 @@ Testing on the board (console, screen screenshots and made-up touches,
 
 Pinout, display controllers, devices: [hardware.md](docs/hardware.md).
 USB-locked X4 Pro (flashing via CrossPoint): [hardware-locked.md](docs/hardware-locked.md).
+reTerminal Sticky (pinout, devices, porting): [hardware-sticky.md](docs/hardware-sticky.md).
 
 ## Sources
 
