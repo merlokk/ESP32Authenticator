@@ -168,6 +168,9 @@ public:
     LedPins led_pins;
     FrontlightPins frontlight_pins;
     PowerPins power_pins;
+    // A buzzer driven by a square wave (Sticky: a magnetic transducer behind
+    // a FET), active high.
+    int8_t buzzer_pin = kNoPin;
 
     constexpr const ButtonPin &Button(ButtonId which) const {
         return static_cast<size_t>(which) < kButtonCount ? buttons[static_cast<size_t>(which)]
@@ -243,6 +246,7 @@ constexpr const char *CheckPins(const Board &b) {
         b.display_pins.power_enable, b.touch_i2c.scl,        b.touch_i2c.sda,
         b.sd_pins.cs,               b.sd_pins.detect,        b.power_pins.usb_present,
         b.power_pins.charger_enable, b.power_pins.power_hold, b.power_pins.power_lock,
+        b.buzzer_pin,
     };
     const size_t n = sizeof(pins) / sizeof(pins[0]);
     for (size_t i = 0; i < n; ++i) {

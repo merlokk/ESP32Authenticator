@@ -261,6 +261,7 @@ void PrintInfo() {
     }
     printf("frontlight %s\n", b.has_frontlight ? "yes" : "no");
     printf("home key   %s\n", b.HasHomeKey() ? "yes" : "no");
+    printf("buzzer     %s\n", b.buzzer_pin != kNoPin ? "yes" : "no");
     printf("usb        %s\n", b.has_native_usb ? "native (console, FIDO2 HID, card reader)"
                                                : "none: console on UART0");
     printf("buttons   ");
@@ -298,6 +299,7 @@ void PrintInfo() {
     PrintPin("charge.en", b.power_pins.charger_enable);
     PrintPin("pwr.hold", b.power_pins.power_hold);
     PrintPin("pwr.lock", b.power_pins.power_lock);
+    PrintPin("buzzer", b.buzzer_pin);
     printf("\n");
 }
 

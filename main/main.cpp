@@ -27,6 +27,7 @@
 #include "esp_heap_caps.h"
 #include "esp_log.h"
 #include "esp_timer.h"
+#include "buzzer.h"
 #include "epd.h"
 #include "fido_ctap.h"
 #include "freertos/FreeRTOS.h"
@@ -189,6 +190,12 @@ void InitFido(const char *dir) {
             fido_long_touch = what == FIDO_CTAP_WAIT_LONG_TOUCH ||
                               what == FIDO_CTAP_WAIT_LONG_TOUCH_HELD;
             boards::LedWaitingForUser(static_cast<boards::UserWait>(what));
+            // A press asked for: heard too (not under the test suite's auto
+            // presence, nor when the long hold is already going).
+            if ((what == FIDO_CTAP_WAIT_TOUCH || what == FIDO_CTAP_WAIT_LONG_TOUCH) &&
+                !config::Get().test.auto_presence) {
+                buzzer::Play(buzzer::Sound::kAttention);
+            }
         },
         [] { return config::Get().test.auto_presence; },
         [] { return keypad::Pressed(boards::ButtonId::kRight) || fido_home_no.exchange(false); }};
@@ -1883,6 +1890,7 @@ extern "C" void app_main() {
         frontlight::SetLevel(config::Get().frontlight.brightness, config::Get().frontlight.warmth);
     }
     boards::SetLedBrightness(config::Get().led.percent, config::Get().led.idle_percent);
+    buzzer::Init();  // a no-op without one (the X4 Pro)
 
     ui::Init();  // LVGL on the panel (portrait), the boot screen
     ui::SetPressHook(power::NoteActivity);

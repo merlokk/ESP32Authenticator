@@ -39,6 +39,7 @@
 #include "touch.h"
 #include "frontlight.h"
 #include "keypad.h"
+#include "buzzer.h"
 #include "ota_cmd.h"
 #include "sd_cmd.h"
 #include "epd_cmd.h"
@@ -275,6 +276,35 @@ int CmdVersion(int, char **) {
     return 0;
 }
 
+// buzzer [info] | play <click|attention|ok|error> | beep [hz] [ms]
+int CmdBuzzer(int argc, char **argv) {
+    if (argc == 1 || (argc == 2 && strcmp(argv[1], "info") == 0)) {
+        buzzer::PrintInfo();
+        return 0;
+    }
+    if (!buzzer::Present()) {
+        printf("no buzzer on this board\n");
+        return 1;
+    }
+    buzzer::Sound sound;
+    if (argc == 3 && strcmp(argv[1], "play") == 0 && buzzer::Parse(argv[2], &sound)) {
+        buzzer::Play(sound);
+        return 0;
+    }
+    if (strcmp(argv[1], "beep") == 0 && argc <= 4) {
+        const unsigned long hz = argc > 2 ? strtoul(argv[2], nullptr, 10) : buzzer::kMainHz;
+        const unsigned long ms = argc > 3 ? strtoul(argv[3], nullptr, 10) : 200;
+        if (hz <= buzzer::kMaxHz && ms <= buzzer::kMaxMs &&
+            buzzer::Beep(static_cast<uint16_t>(hz), static_cast<uint16_t>(ms)) == ESP_OK) {
+            return 0;
+        }
+    }
+    printf("usage: buzzer [info] | play <click|attention|ok|error> | beep [%u..%u Hz] [1..%u ms]\n",
+           static_cast<unsigned>(buzzer::kMinHz), static_cast<unsigned>(buzzer::kMaxHz),
+           static_cast<unsigned>(buzzer::kMaxMs));
+    return 1;
+}
+
 // The board's devices only: a section for each one it has.
 int CmdHwInfo(int, char **) {
     const boards::Board &b = boards::kBoard;
@@ -304,6 +334,10 @@ int CmdHwInfo(int, char **) {
     if (b.led != boards::LedType::kNone) {
         printf("[led]\n");
         PrintLedInfo();
+    }
+    if (b.buzzer_pin != boards::kNoPin) {
+        printf("[buzzer]\n");
+        buzzer::PrintInfo();
     }
     printf("[keys]\n");
     keypad::PrintInfo();
@@ -769,6 +803,16 @@ const esp_console_cmd_t kCommands[] = {
                 "(pressed, released, long, click xN)",
         .hint = "[info | watch [seconds]]",
         .func = &CmdKeys,
+        .argtable = nullptr,
+        .func_w_context = nullptr,
+        .context = nullptr,
+    },
+    {
+        .command = "buzzer",
+        .help = "The buzzer: [info] | play <click|attention|ok|error> (attention: FIDO2 waits "
+                "for a press) | beep [hz] [ms] (default 2400 Hz, 200 ms)",
+        .hint = "[info | play <sound> | beep [hz] [ms]]",
+        .func = &CmdBuzzer,
         .argtable = nullptr,
         .func_w_context = nullptr,
         .context = nullptr,

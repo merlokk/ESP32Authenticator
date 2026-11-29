@@ -17,6 +17,7 @@ void RegisterClockTests(void);
 void RegisterRtcTests(void);
 void RegisterSdTests(void);
 void RegisterFrontlightTests(void);
+void RegisterBuzzerTests(void);
 void RegisterTouchTests(void);
 void RegisterEpdTests(void);
 void RegisterUiTests(void);
@@ -79,6 +80,7 @@ int main(int argc, char **argv) {
     if (Wanted("rtc")) RegisterRtcTests();
     if (Wanted("sd")) RegisterSdTests();
     if (Wanted("frontlight")) RegisterFrontlightTests();
+    if (Wanted("buzzer")) RegisterBuzzerTests();
     if (Wanted("touch")) RegisterTouchTests();
     if (Wanted("epd")) RegisterEpdTests();
     if (Wanted("ui")) RegisterUiTests();

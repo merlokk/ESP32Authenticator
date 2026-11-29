@@ -155,7 +155,10 @@ needed:
   else use 16 MB of it. Our own partition table (no stock one to keep).
 - Power-off: done, tried on USB and on the battery
   ([On and off](#on-and-off-our-firmware)).
-- Extras (optional): buzzer for FIDO2 presence, IMU, SHT40, microphone.
+- Buzzer: done (`devices/buzzer`, LEDC timer 1 / channel 2, a 50 % square
+  wave, 2400 Hz as Seeed's; held low in sleep). Two beeps when FIDO2 waits
+  for a press (not under `test.autoPresence`); console `buzzer`.
+- Extras (optional): IMU, SHT40, microphone.
 
 ## Stock firmware
 

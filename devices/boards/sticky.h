@@ -47,6 +47,7 @@ public:
         power_pins = {.charger_status = 40, .charger_status_active_low = true,
                       .usb_present = 9, .charger_enable = 39, .power_hold = 45,
                       .power_lock = 46};
+        buzzer_pin = 48;  // FUET-5018 through a CJ2324 FET, 100 k pull-down
     }
 };
 
