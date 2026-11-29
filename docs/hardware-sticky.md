@@ -1,8 +1,8 @@
 # Hardware — Seeed reTerminal Sticky
 
-Second target board (planned): a 3.97" e-ink ESP32-S3 terminal with touch,
-three buttons, sensors and magnets. Not yet supported by the firmware: what
-it needs is under [Porting](#porting). From the schematic (Rev 01,
+Second target board: a 3.97" e-ink ESP32-S3 terminal with touch, three
+buttons, sensors and magnets. The board class exists (`devices/boards/sticky.h`,
+`BoardId::kSticky` builds); what is still missing is under [Porting](#porting). From the schematic (Rev 01,
 2026-06-05), Seeed's docs and its ESP-IDF example (see [Sources](#sources));
 nothing here is measured on a unit yet.
 
@@ -98,29 +98,27 @@ reads GPIO9 as "charging": it is USB present; charging is GPIO40.
 
 ## Porting
 
-Against the X4 Pro ([hardware.md](hardware.md)) the firmware needs:
+Done (`sticky.h`, not yet tried on a unit): the board class (Up = Left,
+Down = Right, Power; no Home key, frontlight or WS2812; `id` `sticky` for the
+server); the latch set first in `boards::Init()`, the charger enabled
+(GPIO39 low); the sensors bus as `I2c()`, the GT911 on its own (`TouchI2c()`)
+with active-high power; PCF8563 on the BM8563 driver (first tick 0.5078 s, not
+1.000 s); charging = GPIO40 low (pulled up); the panel's power switch on and
+the SD CS high before the panel starts. Still needed:
 
-- A `Sticky` board class (`devices/boards`, `BoardId::kSticky`): buttons Up /
-  Down / Power instead of Left / Right / Power + Home (FIDO2 presence and the
-  page keys remapped), no frontlight, no WS2812 LED, `board` `sticky` in the
-  server status and firmware list.
-- Two I2C buses: the leased `i2c_bus` for the sensors, touch on its own.
-- Clock: PCF8563 = the BM8563 driver (`bm8563_logic.h`), its first tick may
-  differ (PCF8563 0.5078 s).
-- Battery: a BQ27220 driver (new) instead of the CW2017; charging = GPIO40
-  LOW, USB = GPIO9; GPIO39 LOW.
+- Battery: a BQ27220 driver (the gauge says "no driver yet"); USB = GPIO9.
 - Display: SSD1677 (have it) or SSD2677 (new), the same 800×480, so the
-  480×800 portrait UI fits; panel power on GPIO47; SPI shared with SD.
-- microSD: SPI (`sdspi`) on the shared bus, or 1-bit SDMMC on GPIO13 / 14 /
-  12 through the GPIO matrix (pins shared with the panel); card detect.
+  480×800 portrait UI fits; the probe on this panel untested.
+- microSD: SPI (`sdspi`) on the panel's bus (the SD driver refuses SPI for
+  now: no stores until then), or 1-bit SDMMC on GPIO13 / 14 / 12 through the
+  GPIO matrix; card detect.
 - USB: console over UART0 / CH343P only. No USB FIDO2/U2F HID, no TinyUSB
   modes, no USB card reader: FIDO2 over BLE only. Flashing: plain `idf.py
   flash`.
 - Flash: 32 MB needs 4-byte addressing on quad flash (ESP-IDF: experimental);
   else use 16 MB of it. Our own partition table (no stock one to keep).
-- Power: the latch at boot (`PWR_HOLD` HIGH, `PWR_LOCK` edge); power-off
-  either the latch (real off, RTC alarm or Power to start; the vault key is
-  lost) or deep sleep as now. GPIO45 never HIGH at a chip reset.
+- Power-off: the latch (real off, RTC alarm or Power to start; the vault key
+  is lost) or deep sleep as now. GPIO45 never HIGH at a chip reset.
 - Extras (optional): buzzer for FIDO2 presence, IMU, SHT40, microphone.
 
 ## Sources

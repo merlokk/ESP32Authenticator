@@ -178,24 +178,29 @@ build it: C VLAs).
 ## Boards
 
 `devices/boards`: one class per board, deriving from `boards::Board`
-(`board_spec.h`, pure): `hw_clock` (none, BM8563), `display` (none, e-ink
-800x480), `touch` (none, GT911), `led` (none, WS2812), `battery` (none,
-CW2017), `has_sd_card`, `has_frontlight`, and GPIOs for the buttons (Left,
-Right, Power; Left is FIDO2 user presence) and every device, and
-`fido_max_credentials` (the size of `fido.bin`). Chosen at build
-time: `kBoardId` in `devices/config.h` -> `boards::kBoard` (`board.h`,
-constexpr); `CheckPins` (no shared GPIO, no USB/flash/PSRAM pin, every device
-has its pins) is a `static_assert` and a host test.
+(`board_spec.h`, pure): `id` (the server's board id), `hw_clock` (none,
+BM8563, PCF8563: one driver), `display` (none, e-ink 800x480), `touch` (none,
+GT911; on `i2c` or its own `touch_i2c`), `has_home_key`, `led` (none,
+WS2812), `battery` (none, CW2017, BQ27220), `has_sd_card` (SDMMC 1-bit or
+SPI sharing SCK / MOSI with the display), `has_frontlight`, and GPIOs for the
+buttons (Left, Right, Power; Left is FIDO2 user presence) and every device
+with the power switches' polarity, the charger (STAT polarity, enable, USB
+present) and a power latch, and `fido_max_credentials` (the size of
+`fido.bin`). Chosen at build time: `kBoardId` in `devices/config.h` ->
+`boards::kBoard` (`board.h`, constexpr); `CheckPins` (no shared GPIO but
+the SPI SD's SCK / MOSI, no USB/flash/PSRAM pin, every device has its pins, a
+valid id) is a `static_assert` and a host test.
 
 | Class | Board |
 |---|---|
 | `DevBoard` (`dev_board.h`) | bare ESP32-S3 dev board (YD-ESP32-S3 type): BOOT = Left on GPIO0, WS2812 on GPIO48, no RTC |
 | `X4Pro` (`x4_pro.h`) | XTEINK X4 Pro, pins from [hardware.md](hardware.md) |
-| `Sticky` (planned) | Seeed reTerminal Sticky: [hardware-sticky.md](hardware-sticky.md#porting) |
+| `Sticky` (`sticky.h`) | Seeed reTerminal Sticky: Up = Left, Down = Right; builds, drivers missing: BQ27220, SD over SPI, SSD2677 ([hardware-sticky.md](hardware-sticky.md#porting)) |
 
-`board_devices.h` carries it out: `boards::Init()` (LED, peripheral rail
-high, I2C bus, the clock: BM8563 if found, else the timer), `I2c()`, `Clock()`, `Button(id)`, `PrintInfo()`
-(`board`), `BootDone()`.
+`board_devices.h` carries it out: `boards::Init()` (the power latch, LED,
+peripheral rail high, the charger on, the I2C buses, the clock: BM8563 /
+PCF8563 if found, else the timer), `I2c()`, `TouchI2c()`, `Clock()`,
+`Button(id)`, `PrintInfo()` (`board`), `BootDone()`.
 
 I2C (`devices/i2c_bus`, from approver-esp32): one `i2cbus::Bus` owned by the
 board (`boards::I2c()`), 400 kHz; a task borrows it with `Acquire()` (a
@@ -794,7 +799,7 @@ account on the authentication server (`config.json` `server.host`).
   `expires_in` (30 s early: signed in again), never logged; a 401 signs in
   again once.
 - Status: `POST /api/device/status` (`firmware`, `board` `x4pro` / `dev`
-  (`sticky` planned),
+  `sticky`, the board's `id`),
   `mac`, `wifi`, `ble`, `battery`, `uptime`, `time`, the stores' header
   versions `passwordsVersion` / `passkeysVersion`, the phrase's `seedId`),
   signed in first. Its

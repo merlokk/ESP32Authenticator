@@ -7,6 +7,7 @@
 #include "bm8563_clock.h"
 #include "clock_math.h"
 #include "driver/gpio.h"
+#include "esp_rom_sys.h"
 #include "esp_log.h"
 #include "esp_rtc_time.h"
 #include "i2c_bus.h"
@@ -27,9 +28,36 @@ constexpr uint32_t kTypingLedMs = 1000;
 constexpr uint32_t kUserWaitLedMs = 35000;
 
 i2cbus::Bus i2c_bus;
+i2cbus::Bus touch_i2c_bus;  // only on a board whose touch panel has its own
 rtc::TimerClock timer_clock;
 rtc::Bm8563Clock bm8563_clock(i2c_bus);
 rtc::Clock *active_clock = &timer_clock;
+
+void OutputLevel(int8_t pin, int level) {
+    const auto g = static_cast<gpio_num_t>(pin);
+    gpio_hold_dis(g);  // held through a deep sleep
+    gpio_set_level(g, level);  // the level before the direction: no glitch
+    gpio_set_direction(g, GPIO_MODE_OUTPUT);
+    gpio_set_level(g, level);
+}
+
+// The power latch (Sticky): D = hold high, then a rising edge on its clock.
+// Until then the board runs only while Power is held (or on USB).
+void LatchPower() {
+    const PowerPins &p = kBoard.power_pins;
+    if (p.power_hold == kNoPin) {
+        return;
+    }
+    OutputLevel(p.power_hold, 1);
+    OutputLevel(p.power_lock, 0);
+    esp_rom_delay_us(10);
+    gpio_set_level(static_cast<gpio_num_t>(p.power_lock), 1);
+}
+
+bool HasPcf8563Driver() {
+    // The PCF8563 and the BM8563 share the registers: one driver.
+    return kBoard.hw_clock == HwClockType::kBm8563 || kBoard.hw_clock == HwClockType::kPcf8563;
+}
 
 void PrintPin(const char *label, int8_t gpio) {
     if (gpio != kNoPin) {
@@ -46,6 +74,7 @@ void PrintUtc(const char *label, int64_t utc_us) {
 }  // namespace
 
 esp_err_t Init() {
+    LatchPower();
     ESP_LOGI(TAG, "%s", kBoard.name);
     if (kBoard.crosspoint_tag != nullptr) {
         // A read the compiler keeps: the tag stays in the image (--gc-sections).
@@ -64,12 +93,19 @@ esp_err_t Init() {
         gpio_set_direction(rail, GPIO_MODE_OUTPUT);
         gpio_set_level(rail, 1);
     }
+    if (kBoard.power_pins.charger_enable != kNoPin) {
+        OutputLevel(kBoard.power_pins.charger_enable, 0);  // active low: charge
+    }
     if (kBoard.NeedsI2c()) {
         // Not fatal: its devices report it.
         i2c_bus.Init(static_cast<gpio_num_t>(kBoard.i2c.scl),
                      static_cast<gpio_num_t>(kBoard.i2c.sda));
     }
-    if (kBoard.hw_clock == HwClockType::kBm8563) {
+    if (kBoard.touch != TouchType::kNone && kBoard.TouchHasOwnBus()) {
+        touch_i2c_bus.Init(static_cast<gpio_num_t>(kBoard.touch_i2c.scl),
+                           static_cast<gpio_num_t>(kBoard.touch_i2c.sda));
+    }
+    if (HasPcf8563Driver()) {
         const esp_err_t rtc_err = bm8563_clock.Init();
         if (rtc_err == ESP_OK) {
             active_clock = &bm8563_clock;
@@ -130,6 +166,8 @@ void SetLedBrightness(uint8_t percent, uint8_t idle_percent) {
 
 i2cbus::Bus &I2c() { return i2c_bus; }
 
+i2cbus::Bus &TouchI2c() { return kBoard.TouchHasOwnBus() ? touch_i2c_bus : i2c_bus; }
+
 rtc::Clock &Clock() { return *active_clock; }
 
 buttons::Button Button(ButtonId id) {
@@ -141,7 +179,7 @@ buttons::Button Button(ButtonId id) {
 void PrintClock() {
     printf("[clock]\n");
     printf("hw rtc     %s", Name(kBoard.hw_clock));
-    if (kBoard.hw_clock == HwClockType::kBm8563) {
+    if (HasPcf8563Driver()) {
         if (active_clock == &bm8563_clock) {
             printf(" at 0x51");
         } else {
@@ -185,7 +223,7 @@ void PrintInfo() {
     printf("touch      %s\n", Name(b.touch));
     printf("led        %s\n", Name(b.led));
     printf("battery    %s\n", Name(b.battery));
-    printf("sd card    %s\n", b.has_sd_card ? "yes" : "no");
+    printf("sd card    %s\n", b.has_sd_card ? Name(b.sd_pins.bus) : "no");
     printf("fido2      up to %u credentials, reset ", static_cast<unsigned>(b.fido_max_credentials));
     if (b.fido_reset_window_s != 0) {
         printf("within %u s of start\n", static_cast<unsigned>(b.fido_reset_window_s));
@@ -193,6 +231,7 @@ void PrintInfo() {
         printf("any time\n");
     }
     printf("frontlight %s\n", b.has_frontlight ? "yes" : "no");
+    printf("home key   %s\n", b.HasHomeKey() ? "yes" : "no");
     printf("buttons   ");
     for (size_t i = 0; i < kButtonCount; ++i) {
         PrintPin(Name(static_cast<ButtonId>(i)), b.buttons[i].gpio);
@@ -208,17 +247,26 @@ void PrintInfo() {
     PrintPin("epd.dc", b.display_pins.dc);
     PrintPin("epd.rst", b.display_pins.reset);
     PrintPin("epd.busy", b.display_pins.busy);
+    PrintPin("epd.pwr", b.display_pins.power_enable);
+    PrintPin("touch.scl", b.touch_i2c.scl);
+    PrintPin("touch.sda", b.touch_i2c.sda);
     PrintPin("touch.rst", b.touch_pins.reset);
     PrintPin("touch.int", b.touch_pins.interrupt);
     PrintPin("touch.pwr", b.touch_pins.power_enable);
     PrintPin("sd.clk", b.sd_pins.clk);
     PrintPin("sd.cmd", b.sd_pins.cmd);
     PrintPin("sd.d0", b.sd_pins.d0);
+    PrintPin("sd.cs", b.sd_pins.cs);
+    PrintPin("sd.detect", b.sd_pins.detect);
     PrintPin("sd.pwr", b.sd_pins.power_enable);
     PrintPin("light.cool", b.frontlight_pins.cool);
     PrintPin("light.warm", b.frontlight_pins.warm);
     PrintPin("rail", b.power_pins.peripheral_rail);
     PrintPin("charging", b.power_pins.charger_status);
+    PrintPin("usb", b.power_pins.usb_present);
+    PrintPin("charge.en", b.power_pins.charger_enable);
+    PrintPin("pwr.hold", b.power_pins.power_hold);
+    PrintPin("pwr.lock", b.power_pins.power_lock);
     printf("\n");
 }
 

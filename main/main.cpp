@@ -1006,7 +1006,7 @@ const server::Hooks kServerSchedule = {
         [](server::Report *r) {
             const time_t now = time(nullptr);
             r->firmware = esp_app_get_description()->version;
-            r->board = boards::kBoardId == boards::BoardId::kX4Pro ? "x4pro" : "dev";
+            r->board = boards::kBoard.id;
             r->wifi = wifimgr::Get().state != wifimgr::State::kOff;
             r->ble = ble::IsOn();
             r->battery = battery::Level();

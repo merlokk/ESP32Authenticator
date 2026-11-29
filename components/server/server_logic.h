@@ -576,7 +576,7 @@ inline constexpr int64_t kTokenMargin = 30;
 // The device's state (device-protocol.md: Status).
 struct Report {
     const char *firmware;  // esp_app_desc_t.version
-    const char *board;     // "x4pro", "dev"
+    const char *board;     // the board id: "x4pro", "dev", "sticky"
     const char *mac;
     bool wifi;
     bool ble;

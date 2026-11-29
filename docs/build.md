@@ -27,7 +27,7 @@ idf.py -p COM6 flash
 
 - Dev board: bare ESP32-S3 (8 MB octal PSRAM, 16 MB flash) on USB Serial/JTAG
   (`kBoardId` in `devices/config.h` picks the board).
-- reTerminal Sticky (planned): USB-C is a CH343P UART bridge (no native USB),
+- reTerminal Sticky (`kSticky`): USB-C is a CH343P UART bridge (no native USB),
   plain `idf.py flash`; [hardware-sticky.md](hardware-sticky.md#porting).
 - A board running a TinyUSB app (PID 4001) ignores DTR/RTS. Enter download
   mode by hand: hold BOOT, press RESET.

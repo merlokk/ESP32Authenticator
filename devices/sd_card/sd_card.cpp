@@ -29,7 +29,8 @@ sdmmc_card_t *lent = nullptr;    // the card without FAT, while a USB host has i
 void Power(bool on) {
     const int8_t pin = boards::kBoard.sd_pins.power_enable;
     if (pin != boards::kNoPin) {
-        gpio_set_level(static_cast<gpio_num_t>(pin), on ? 0 : 1);  // active low
+        const bool high = boards::kBoard.sd_pins.power_active_high;
+        gpio_set_level(static_cast<gpio_num_t>(pin), on == high ? 1 : 0);
     }
 }
 
@@ -152,6 +153,10 @@ esp_err_t Mount() {
 esp_err_t Init() {
     if (!boards::kBoard.has_sd_card || card != nullptr) {
         return card != nullptr ? ESP_OK : ESP_ERR_NOT_SUPPORTED;
+    }
+    if (boards::kBoard.sd_pins.bus != boards::SdBus::kSdmmc) {
+        ESP_LOGW(TAG, "%s: no driver yet", boards::Name(boards::kBoard.sd_pins.bus));
+        return ESP_ERR_NOT_SUPPORTED;
     }
     return Mount();
 }

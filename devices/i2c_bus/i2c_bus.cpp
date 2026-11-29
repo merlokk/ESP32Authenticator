@@ -46,7 +46,7 @@ esp_err_t Bus::Init(gpio_num_t scl, gpio_num_t sda, uint32_t clock_hz) {
     // deprecated on 5.x, and the handle-per-device model is what a lease wants
     // anyway.
     const i2c_master_bus_config_t config = {
-        .i2c_port = I2C_NUM_0,
+        .i2c_port = -1,  // the next free controller: a board may have two buses
         .sda_io_num = sda_,
         .scl_io_num = scl_,
         .clk_source = I2C_CLK_SRC_DEFAULT,

@@ -45,6 +45,7 @@ StaticTask_t task_storage;
 // In PSRAM: the task never touches the flash (the cache is off meanwhile).
 EXT_RAM_BSS_ATTR StackType_t task_stack[kTaskStackBytes / sizeof(StackType_t)];
 bool started = false;
+bool touch_polled = false;  // the GT911 is up: polled every pass (Home, the pointer)
 
 uint32_t NowMs() { return static_cast<uint32_t>(esp_timer_get_time() / 1000); }
 
@@ -52,13 +53,15 @@ void Task(void *) {
     TickType_t wake = xTaskGetTickCount();
     for (;;) {
         const uint32_t now = NowMs();
+        if (touch_polled) {
+            touch::Poll();  // a failed read keeps the last state
+        }
         for (Key &k : keys) {
             if (!k.Present()) {
                 continue;
             }
             bool raw = false;
             if (k.touch_key) {
-                touch::Poll();  // a failed read keeps the last state
                 raw = touch::HomePressed();
             } else {
                 raw = k.pin.RawPressed();
@@ -101,10 +104,12 @@ esp_err_t Start() {
         k.pin = boards::Button(static_cast<boards::ButtonId>(i));
         k.tracker = buttons::KeyTracker(static_cast<uint8_t>(i));
         if (i == kHome) {
-            k.touch_key = boards::kBoard.HasHomeKey() && touch::Init() == ESP_OK;
-            if (k.touch_key) {
+            touch_polled = boards::kBoard.touch != boards::TouchType::kNone &&
+                           touch::Init() == ESP_OK;
+            k.touch_key = touch_polled && boards::kBoard.HasHomeKey();
+            if (touch_polled) {
                 touch::Poll();
-                k.tracker.Reset(touch::HomePressed(), now);
+                k.tracker.Reset(k.touch_key && touch::HomePressed(), now);
             }
             continue;
         }

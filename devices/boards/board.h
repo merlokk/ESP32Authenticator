@@ -6,6 +6,7 @@
 #include "../config.h"
 #include "board_spec.h"
 #include "dev_board.h"
+#include "sticky.h"
 #include "x4_pro.h"
 
 namespace boards {
@@ -20,6 +21,10 @@ struct BoardFor<BoardId::kDev> {
 template <>
 struct BoardFor<BoardId::kX4Pro> {
     using Type = X4Pro;
+};
+template <>
+struct BoardFor<BoardId::kSticky> {
+    using Type = Sticky;
 };
 
 using Selected = BoardFor<kBoardId>::Type;

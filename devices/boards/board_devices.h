@@ -11,8 +11,9 @@
 
 namespace boards {
 
-// The LED first (red: the firmware is booting), the peripheral rail and the
-// I2C bus, then the clock (a hardware RTC when the board has one and a driver
+// The power latch first (on battery the board stays on only once it is set),
+// the LED (red: the firmware is booting), the peripheral rail, the charger and
+// the I2C buses, then the clock (a hardware RTC when the board has one and a driver
 // exists, else the timer clock), which seeds the system clock. First thing in
 // app_main.
 esp_err_t Init();
@@ -35,6 +36,9 @@ void SetLedBrightness(uint8_t percent, uint8_t idle_percent);
 // The board's I2C bus (RTC, touch, fuel gauge); not Ready() on a board
 // without I2C devices.
 i2cbus::Bus &I2c();
+
+// The touch panel's bus: its own on a board that has one (Sticky), else I2c().
+i2cbus::Bus &TouchI2c();
 
 // The clock that carries UTC across reboots. Valid before Init() too (timer).
 rtc::Clock &Clock();

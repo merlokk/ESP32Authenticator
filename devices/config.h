@@ -14,6 +14,7 @@ namespace boards {
 enum class BoardId : uint8_t {
     kDev,    // ESP32-S3 dev board: BOOT button, WS2812 LED (boards/dev_board.h)
     kX4Pro,  // XTEINK X4 Pro (boards/x4_pro.h)
+    kSticky,  // Seeed reTerminal Sticky (boards/sticky.h; drivers in progress)
 };
 
 inline constexpr BoardId kBoardId = BoardId::kX4Pro;

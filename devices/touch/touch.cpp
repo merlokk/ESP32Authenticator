@@ -63,7 +63,7 @@ esp_err_t Write8(i2cbus::Lease &lease, uint16_t reg, uint8_t value) {
 }
 
 bool Probe(uint8_t a) {
-    auto lease = boards::I2c().Acquire();
+    auto lease = boards::TouchI2c().Acquire();
     return lease && lease.Probe(a) == ESP_OK;
 }
 
@@ -74,11 +74,11 @@ esp_err_t Init() {
     if (b.touch != boards::TouchType::kGt911 || address != 0) {
         return address != 0 ? ESP_OK : ESP_ERR_NOT_SUPPORTED;
     }
-    if (!boards::I2c().Ready()) {
+    if (!boards::TouchI2c().Ready()) {
         return ESP_ERR_INVALID_STATE;
     }
     if (b.touch_pins.power_enable != boards::kNoPin) {
-        Output(b.touch_pins.power_enable, 0);  // active low: on
+        Output(b.touch_pins.power_enable, b.touch_pins.power_active_high ? 1 : 0);  // on
         Sleep(gt::kPowerSettleMs);
     }
     // INT low selects 0x5D; a module strapped the other way answers at 0x14.
@@ -96,7 +96,7 @@ esp_err_t Init() {
     uint8_t raw_info[gt::kInfoSize] = {};
     uint8_t raw_config[gt::kConfigHeadSize] = {};
     esp_err_t err = ESP_ERR_TIMEOUT;
-    if (auto lease = boards::I2c().Acquire()) {
+    if (auto lease = boards::TouchI2c().Acquire()) {
         err = Read(lease, gt::kRegProductId, raw_info, sizeof raw_info);
         if (err == ESP_OK && Read(lease, gt::kRegConfig, raw_config, sizeof raw_config) == ESP_OK) {
             config = gt::DecodeConfigHead(raw_config);
@@ -127,7 +127,7 @@ esp_err_t Poll() {
     esp_err_t err = ESP_ERR_TIMEOUT;
     {
         // One lease: status, contacts and the clear belong to one frame.
-        auto lease = boards::I2c().Acquire();
+        auto lease = boards::TouchI2c().Acquire();
         if (lease) {
             err = Read(lease, gt::kRegStatus, &status, 1);
             const gt::Frame f = gt::Decode(status, home);

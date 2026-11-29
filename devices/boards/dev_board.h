@@ -12,6 +12,7 @@ class DevBoard final : public Board {
 public:
     constexpr DevBoard() {
         name = "ESP32-S3 dev board";
+        id = "dev";
         led = LedType::kWs2812;
         fido_max_credentials = 20;  // fido.bin <= 22 KB (+ .tmp on save) in 68 KB SPIFFS
         fido_reset_window_s = 10;  // no display

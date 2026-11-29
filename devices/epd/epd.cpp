@@ -379,6 +379,13 @@ esp_err_t Init() {
         return ready ? ESP_OK : ESP_ERR_NOT_SUPPORTED;
     }
     const boards::DisplayPins &p = b.display_pins;
+    if (b.has_sd_card && b.sd_pins.bus == boards::SdBus::kSpi) {
+        Output(static_cast<gpio_num_t>(b.sd_pins.cs), 1);  // the card off the shared bus
+    }
+    if (p.power_enable != boards::kNoPin) {
+        Output(static_cast<gpio_num_t>(p.power_enable), 1);  // active high
+        vTaskDelay(pdMS_TO_TICKS(10));
+    }
     pins = {static_cast<gpio_num_t>(p.mosi), static_cast<gpio_num_t>(p.sclk),
             static_cast<gpio_num_t>(p.cs),   static_cast<gpio_num_t>(p.dc),
             static_cast<gpio_num_t>(p.reset), static_cast<gpio_num_t>(p.busy)};

@@ -160,25 +160,30 @@ void LogReading() {
 }  // namespace
 
 esp_err_t Init() {
-    const int8_t stat = boards::kBoard.power_pins.charger_status;
+    const boards::PowerPins &pp = boards::kBoard.power_pins;
+    const int8_t stat = pp.charger_status;
     if (stat != boards::kNoPin) {
-        // The STAT output drives the line both ways: no pull.
+        // A push-pull STAT (X4 Pro): no pull; an open-drain one: pulled up.
         gpio_config_t io = {};
         io.pin_bit_mask = 1ULL << stat;
         io.mode = GPIO_MODE_INPUT;
-        io.pull_up_en = GPIO_PULLUP_DISABLE;
+        io.pull_up_en = pp.charger_status_active_low ? GPIO_PULLUP_ENABLE : GPIO_PULLUP_DISABLE;
         io.pull_down_en = GPIO_PULLDOWN_DISABLE;
         io.intr_type = GPIO_INTR_DISABLE;
         gpio_config(&io);
     }
-    if (boards::kBoard.battery == boards::BatteryType::kNone) {
+    if (boards::kBoard.battery != boards::BatteryType::kCw2017) {
+        static_cast<void>(Reinit());  // logs a gauge without a driver
         return ESP_OK;
     }
     return Reinit();
 }
 
 esp_err_t Reinit() {
-    if (boards::kBoard.battery == boards::BatteryType::kNone) {
+    if (boards::kBoard.battery != boards::BatteryType::kCw2017) {
+        if (boards::kBoard.battery != boards::BatteryType::kNone) {
+            ESP_LOGW(TAG, "%s: no driver yet", Name(boards::kBoard.battery));
+        }
         return ESP_ERR_NOT_SUPPORTED;
     }
     last_error = InitGauge();
@@ -225,8 +230,9 @@ Charge ChargeState() {
     if (stat == boards::kNoPin) {
         return Charge::kUnknown;
     }
-    return gpio_get_level(static_cast<gpio_num_t>(stat)) != 0 ? Charge::kCharging
-                                                              : Charge::kNotCharging;
+    const bool high = gpio_get_level(static_cast<gpio_num_t>(stat)) != 0;
+    return high != boards::kBoard.power_pins.charger_status_active_low ? Charge::kCharging
+                                                                       : Charge::kNotCharging;
 }
 
 int Level() {
@@ -238,6 +244,8 @@ void PrintInfo() {
     const boards::Board &b = boards::kBoard;
     if (b.battery == boards::BatteryType::kNone) {
         printf("gauge      none on this board\n");
+    } else if (b.battery != boards::BatteryType::kCw2017) {
+        printf("gauge      %s: no driver yet\n", Name(b.battery));
     } else if (!gauge_ready) {
         printf("gauge      %s at 0x%02x: %s\n", Name(b.battery), cw::kAddress,
                esp_err_to_name(last_error != ESP_OK ? last_error : ESP_ERR_INVALID_STATE));

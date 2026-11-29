@@ -12,6 +12,7 @@ class X4Pro final : public Board {
 public:
     constexpr X4Pro() {
         name = "XTEINK X4 Pro";
+        id = "x4pro";
         ble_name = "ESP32 Auth X4Pro";
         crosspoint_tag = "CROSSPOINT-BOARD-V1:x4pro;";  // its FirmwareBoardTag.cpp
         hw_clock = HwClockType::kBm8563;
@@ -20,6 +21,7 @@ public:
         battery = BatteryType::kCw2017;
         has_sd_card = true;
         has_frontlight = true;
+        has_home_key = true;  // the GT911 key under the glass
         fido_max_credentials = 125;  // SD card; RAM log 127 KB of PSRAM, fido.bin up to ~127 KB
         fido_reset_window_s = 0;    // any time: the screen asks, Left held 5 s
         max_records = 500;          // SD card
