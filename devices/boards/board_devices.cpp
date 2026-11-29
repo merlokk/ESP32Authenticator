@@ -232,6 +232,8 @@ void PrintInfo() {
     }
     printf("frontlight %s\n", b.has_frontlight ? "yes" : "no");
     printf("home key   %s\n", b.HasHomeKey() ? "yes" : "no");
+    printf("usb        %s\n", b.has_native_usb ? "native (console, FIDO2 HID, card reader)"
+                                               : "none: console on UART0");
     printf("buttons   ");
     for (size_t i = 0; i < kButtonCount; ++i) {
         PrintPin(Name(static_cast<ButtonId>(i)), b.buttons[i].gpio);

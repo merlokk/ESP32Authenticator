@@ -267,10 +267,12 @@ void PrintInfo() {
             printf("charging   unknown (no STAT line)\n");
             break;
         case Charge::kCharging:
-            printf("charging   yes (GPIO%d high)\n", b.power_pins.charger_status);
+            printf("charging   yes (GPIO%d %s)\n", b.power_pins.charger_status,
+                   b.power_pins.charger_status_active_low ? "low" : "high");
             break;
         case Charge::kNotCharging:
-            printf("charging   no (GPIO%d low: no charger, or full)\n", b.power_pins.charger_status);
+            printf("charging   no (GPIO%d %s: no charger, or full)\n", b.power_pins.charger_status,
+                   b.power_pins.charger_status_active_low ? "high" : "low");
             break;
     }
 }

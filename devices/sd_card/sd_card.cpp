@@ -240,6 +240,10 @@ void PrintInfo() {
         printf("sd card    none on this board\n");
         return;
     }
+    if (boards::kBoard.sd_pins.bus != boards::SdBus::kSdmmc) {
+        printf("sd card    %s: no driver yet (no stores)\n", boards::Name(boards::kBoard.sd_pins.bus));
+        return;
+    }
     Info info = {};
     if (card == nullptr) {
         printf("sd card    %s\n", lent != nullptr ? "a USB drive (usb reader): FAT unmounted"

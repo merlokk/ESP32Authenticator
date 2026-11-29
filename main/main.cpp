@@ -14,6 +14,8 @@
 #include "config.h"
 #include "console.h"
 #include "crypto.h"
+#include "driver/uart.h"
+#include "driver/uart_vfs.h"
 #include "esp_app_desc.h"
 #include "esp_attr.h"
 #include "esp_chip_info.h"
@@ -50,6 +52,20 @@
 #include "wifi_manager.h"
 
 namespace {
+
+// A board without the chip's USB (Sticky): the console stays on the UART
+// (sdkconfig), with the driver under it so the command line's reads block.
+void ConsoleOnUart() {
+#if CONFIG_ESP_CONSOLE_UART
+    const auto port = static_cast<uart_port_t>(CONFIG_ESP_CONSOLE_UART_NUM);
+    fflush(stdout);
+    if (uart_driver_install(port, 512, 0, 0, nullptr, 0) == ESP_OK) {
+        uart_vfs_dev_port_set_rx_line_endings(port, ESP_LINE_ENDINGS_CR);
+        uart_vfs_dev_port_set_tx_line_endings(port, ESP_LINE_ENDINGS_CRLF);
+        uart_vfs_dev_use_driver(port);
+    }
+#endif
+}
 
 constexpr const char *TAG = "main";
 
@@ -1837,9 +1853,14 @@ extern "C" void app_main() {
     // The server's key and TOTP secret (none: not registered).
     server::Init(spiffs_fs::kBasePath);
     // The USB port as config.json has it; stdin / stdout follow it from here.
+    // A board without the chip's USB keeps the UART console.
     static_assert(static_cast<int>(usb::Mode::kSerialFido) ==
                   static_cast<int>(config::UsbMode::kSerialFido));
-    usb::Init(static_cast<usb::Mode>(config::Get().usb.mode));
+    if (boards::kBoard.has_native_usb) {
+        usb::Init(static_cast<usb::Mode>(config::Get().usb.mode));
+    } else {
+        ConsoleOnUart();
+    }
     // The card reader: the card's files may change on the PC, so the vault
     // (and fido.bin) let go of them; the PIN loads them again.
     usb::SetReaderHook([](bool on) {

@@ -104,7 +104,11 @@ server); the latch set first in `boards::Init()`, the charger enabled
 (GPIO39 low); the sensors bus as `I2c()`, the GT911 on its own (`TouchI2c()`)
 with active-high power; PCF8563 on the BM8563 driver (first tick 0.5078 s, not
 1.000 s); charging = GPIO40 low (pulled up); the panel's power switch on and
-the SD CS high before the panel starts. Still needed:
+the SD CS high before the panel starts; the console on UART0 (CH343P,
+`sdkconfig.defaults.sticky`, no `usb::Init`: `has_native_usb` false). Flashed
+on our unit 2026-11-29: console, SSD1677 (detected as the default: FLG reads
+0xff), GT911, the three buttons, PCF8563, charging on GPIO40 work. Still
+needed:
 
 - Battery: a BQ27220 driver (the gauge says "no driver yet"); USB = GPIO9.
 - Display: SSD1677 (have it) or SSD2677 (new), the same 800×480, so the

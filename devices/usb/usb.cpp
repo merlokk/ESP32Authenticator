@@ -731,6 +731,10 @@ int Read(void *buf, size_t size, TickType_t timeout) {
 }
 
 void PrintInfo() {
+    if (!started) {
+        printf("mode       none: the board's USB is not the chip's (console on UART0)\n");
+        return;
+    }
     printf("mode       %s (%s)\n", Name(mode),
            OnOtg(mode) ? "TinyUSB on the OTG controller" : "the chip's USB Serial/JTAG");
     if (OnOtg(mode)) {

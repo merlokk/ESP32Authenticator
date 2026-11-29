@@ -1,0 +1,7 @@
+# reTerminal Sticky, on top of sdkconfig.defaults (CMakeLists.txt adds it for
+# AUTH_BOARD=sticky). Its USB-C is a CH343P bridge to UART0; GPIO19/20 carry
+# the microphone, so no USB Serial/JTAG console.
+CONFIG_ESP_CONSOLE_UART_DEFAULT=y
+# CONFIG_ESP_CONSOLE_USB_SERIAL_JTAG is not set
+CONFIG_ESP_CONSOLE_SECONDARY_NONE=y
+CONFIG_ESP_CONSOLE_UART_BAUDRATE=115200

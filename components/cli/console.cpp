@@ -867,7 +867,11 @@ esp_err_t Init() {
         ESP_LOGE(TAG, "no console task");
         return ESP_ERR_NO_MEM;
     }
-    ESP_LOGI(TAG, "console on USB (%s), type 'help'", usb::Name(usb::GetMode()));
+    if (boards::kBoard.has_native_usb) {
+        ESP_LOGI(TAG, "console on USB (%s), type 'help'", usb::Name(usb::GetMode()));
+    } else {
+        ESP_LOGI(TAG, "console on UART0, type 'help'");
+    }
     return ESP_OK;
 }
 

@@ -129,6 +129,9 @@ public:
     bool has_frontlight = false;
     // The touch controller's capacitive key (Home); needs the GT911.
     bool has_home_key = false;
+    // The chip's USB (GPIO19/20) on the connector: the console, FIDO2 over USB
+    // HID, the card reader. Without it the console is UART0 (sdkconfig).
+    bool has_native_usb = true;
 
     // The BLE name when config.json `ble.name` is empty (1..29 bytes: the
     // scan response).

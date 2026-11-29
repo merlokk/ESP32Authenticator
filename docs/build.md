@@ -28,10 +28,15 @@ idf.py -B build-sticky -DAUTH_BOARD=sticky build   # another board: its own dire
 
 - The board: `-DAUTH_BOARD=` `x4pro` (default), `sticky`, `dev`; kept in the
   build directory's cache (`CMakeLists.txt` -> `AUTH_BOARD_ID` ->
-  `devices/config.h`), so one directory per board.
+  `devices/config.h`), so one directory per board. A board with
+  `sdkconfig.defaults.<board>` (the Sticky: console on UART0) gets
+  `sdkconfig.defaults` + it, its `sdkconfig` in the build directory.
 - Dev board: bare ESP32-S3 (8 MB octal PSRAM, 16 MB flash) on USB Serial/JTAG.
 - reTerminal Sticky (`sticky`, firmware not finished): USB-C is a CH343P UART
-  bridge (no native USB), plain `idf.py flash`;
+  bridge (no native USB): `idf.py -B build-sticky -p COM4 flash`, the console
+  on UART0 at 115200 (`utils/` work as on USB); first install over the stock
+  firmware: erase our NVS and SPIFFS first (`erase-region 0x9000 0x5000`,
+  `0xFD0000 0x30000`: stock data there), then `spiffs format confirm`;
   [hardware-sticky.md](hardware-sticky.md#porting).
 - A board running a TinyUSB app (PID 4001) ignores DTR/RTS. Enter download
   mode by hand: hold BOOT, press RESET.

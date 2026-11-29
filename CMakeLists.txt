@@ -16,6 +16,13 @@ endif()
 math(EXPR _auth_board_index "${_auth_board_index} + 1")
 list(GET _auth_board_ids ${_auth_board_index} AUTH_BOARD_ID)
 message(STATUS "Board: ${AUTH_BOARD} (${AUTH_BOARD_ID})")
+# A board's own settings on top of sdkconfig.defaults (the Sticky: console on
+# UART0), its sdkconfig in the build directory: the X4 Pro's stays untouched.
+if(EXISTS "${CMAKE_CURRENT_LIST_DIR}/sdkconfig.defaults.${AUTH_BOARD}")
+    set(SDKCONFIG "${CMAKE_BINARY_DIR}/sdkconfig")
+    set(SDKCONFIG_DEFAULTS
+        "${CMAKE_CURRENT_LIST_DIR}/sdkconfig.defaults;${CMAKE_CURRENT_LIST_DIR}/sdkconfig.defaults.${AUTH_BOARD}")
+endif()
 
 include($ENV{IDF_PATH}/tools/cmake/project.cmake)
 # devices/config.h turns it into boards::kBoardId.
