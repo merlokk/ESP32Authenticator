@@ -130,8 +130,8 @@ needed:
 - Power-off: done, not yet tried on the battery. The latch is cut on the
   battery with no PIN kept (`power.keepPinHours` 0, or locked): a real off,
   Power to start (the bootloader latches it); else deep sleep (on USB:
-  tried, 2.5 s from `off` to sleep, a timer wake works; the latch pins held
-  high). The RTC alarm as a start: not used.
+  tried, 2.5 s from `off` to sleep, Power and a timer wake it every time;
+  the latch pins held high). The RTC alarm as a start: not used.
 - Extras (optional): buzzer for FIDO2 presence, IMU, SHT40, microphone.
 
 ## Stock firmware
