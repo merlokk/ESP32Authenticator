@@ -40,6 +40,47 @@ void test_epd_detect_needs_two_agreeing_passes(void) {
     AssertController(Controller::kSsd1677, epd::Detect(0x12, a, 0x12, a));
 }
 
+void test_epd_detect_ssd2677(void) {
+    // Seeed's probe: VER's first byte 0x07; whatever follows, whatever FLG says.
+    const uint8_t ver[epd::kVersionSize] = {0x07, 0xFF, 0xFF, 0xFF, 0xFF};
+    AssertController(Controller::kSsd2677, epd::Detect(0xFF, ver, 0xFF, ver));
+    AssertController(Controller::kSsd2677, epd::Detect(0x13, ver, 0x12, ver));
+    // Only one pass with the id: no.
+    const uint8_t ff[epd::kVersionSize] = {0xFF, 0xFF, 0xFF, 0xFF, 0xFF};
+    AssertController(Controller::kSsd1677, epd::Detect(0xFF, ver, 0xFF, ff));
+}
+
+void test_epd_ssd2677_pack(void) {
+    // Full refresh (old = new): white 11, black 00, the leftmost pixel first.
+    TEST_ASSERT_EQUAL_HEX32(0xFFFF, epd::Ssd2677Pack(0xFF, 0xFF));
+    TEST_ASSERT_EQUAL_HEX32(0x0000, epd::Ssd2677Pack(0x00, 0x00));
+    TEST_ASSERT_EQUAL_HEX32(0xC000, epd::Ssd2677Pack(0x80, 0x80));
+    TEST_ASSERT_EQUAL_HEX32(0x0003, epd::Ssd2677Pack(0x01, 0x01));
+    // old << 1 | new: old white, new black = 10; old black, new white = 01.
+    TEST_ASSERT_EQUAL_HEX32(0x8000, epd::Ssd2677Pack(0x80, 0x00));
+    TEST_ASSERT_EQUAL_HEX32(0x4000, epd::Ssd2677Pack(0x00, 0x80));
+    // Seeed's pack_interleave(previous 0xA5, current 0x3C).
+    TEST_ASSERT_EQUAL_HEX32(0x8D72, epd::Ssd2677Pack(0xA5, 0x3C));
+}
+
+void test_epd_ssd2677_waveforms(void) {
+    TEST_ASSERT_EQUAL_HEX32(0xE8, epd::Ssd2677FullWaveform(0));
+    TEST_ASSERT_EQUAL_HEX32(0xE8, epd::Ssd2677FullWaveform(10));
+    TEST_ASSERT_EQUAL_HEX32(0xEB, epd::Ssd2677FullWaveform(11));
+    TEST_ASSERT_EQUAL_HEX32(0xEE, epd::Ssd2677FullWaveform(25));
+    TEST_ASSERT_EQUAL_HEX32(0xF1, epd::Ssd2677FullWaveform(31));
+    TEST_ASSERT_EQUAL_HEX32(0xE8, epd::Ssd2677FullWaveform(0xFF));  // a bad read
+    TEST_ASSERT_EQUAL_HEX32(0x0F, epd::Ssd2677FastWaveform(20));
+    TEST_ASSERT_EQUAL_HEX32(0x23, epd::Ssd2677FastWaveform(127));
+    TEST_ASSERT_EQUAL_HEX32(0x08, epd::Ssd2677FastWaveform(128));
+    TEST_ASSERT_EQUAL_HEX32(0xF1, epd::Ssd2677GreyWaveform(15));
+    TEST_ASSERT_EQUAL_HEX32(0xFA, epd::Ssd2677GreyWaveform(16));
+    TEST_ASSERT_TRUE(epd::HasGrey(Controller::kSsd2677));
+    TEST_ASSERT_FALSE(epd::HasGrey(Controller::kSsd1677));
+    TEST_ASSERT_EQUAL_UINT32(20, epd::ResetLowMs(Controller::kSsd2677));
+    TEST_ASSERT_EQUAL_UINT32(0, epd::ResetSettleMs(Controller::kSsd2677));
+}
+
 void test_epd_screen_type(void) {
     AssertController(Controller::kUc8179, epd::FromScreenType(1));
     AssertController(Controller::kUc8179, epd::FromScreenType(0x0B));
@@ -61,8 +102,13 @@ void test_epd_rows(void) {
     TEST_ASSERT_EQUAL_INT(epd::kPadRow, epd::FrameRowFor(Controller::kUc8279, 119));
     TEST_ASSERT_EQUAL_INT(0, epd::FrameRowFor(Controller::kUc8279, 120));
     TEST_ASSERT_EQUAL_INT(479, epd::FrameRowFor(Controller::kUc8279, 599));
+    // SSD2677: 480 rows, bottom row first.
+    TEST_ASSERT_EQUAL_UINT16(480, epd::RamRows(Controller::kSsd2677));
+    TEST_ASSERT_EQUAL_INT(479, epd::FrameRowFor(Controller::kSsd2677, 0));
+    TEST_ASSERT_EQUAL_INT(0, epd::FrameRowFor(Controller::kSsd2677, 479));
     // Every frame row goes out exactly once.
-    for (const Controller c : {Controller::kSsd1677, Controller::kUc8179, Controller::kUc8279}) {
+    for (const Controller c : {Controller::kSsd1677, Controller::kUc8179, Controller::kUc8279,
+                               Controller::kSsd2677}) {
         int seen[epd::kHeight] = {};
         for (uint16_t i = 0; i < epd::RamRows(c); ++i) {
             const int r = epd::FrameRowFor(c, i);
@@ -81,6 +127,8 @@ void test_epd_busy_polarity(void) {
     TEST_ASSERT_FALSE(epd::Busy(Controller::kSsd1677, 0));
     TEST_ASSERT_TRUE(epd::Busy(Controller::kUc8179, 0));
     TEST_ASSERT_FALSE(epd::Busy(Controller::kUc8279, 1));
+    TEST_ASSERT_TRUE(epd::Busy(Controller::kSsd2677, 0));
+    TEST_ASSERT_FALSE(epd::Busy(Controller::kSsd2677, 1));
 }
 
 void test_epd_uc8279_window(void) {
@@ -100,6 +148,9 @@ void RegisterEpdTests(void) {
     RUN_TEST(test_epd_detect_uc8179);
     RUN_TEST(test_epd_detect_uc8279);
     RUN_TEST(test_epd_detect_needs_two_agreeing_passes);
+    RUN_TEST(test_epd_detect_ssd2677);
+    RUN_TEST(test_epd_ssd2677_pack);
+    RUN_TEST(test_epd_ssd2677_waveforms);
     RUN_TEST(test_epd_screen_type);
     RUN_TEST(test_epd_rows);
     RUN_TEST(test_epd_busy_polarity);

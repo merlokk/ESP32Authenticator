@@ -51,6 +51,7 @@ void Step(int i) {
     step_at = now;
 }
 bool last_grey = false;
+int last_temp = -1;  // SSD2677: the panel's temperature at the last refresh, -1 none
 
 spi_device_handle_t spi = nullptr;
 uint8_t *bounce = nullptr;        // DMA-capable, kChunkRows rows
@@ -223,6 +224,30 @@ esp_err_t Plane(uint8_t cmd, const uint8_t *frame, uint8_t fill = 0xFF, bool inv
     return err;
 }
 
+// SSD2677: the frames as pixel pairs after DTM1 (Ssd2677Pack), rows mapped by
+// FrameRowFor; `old_frame` the one on the glass (= `new_frame` for a full
+// refresh, the low bits of a grey picture).
+esp_err_t PlanePairs(const uint8_t *old_frame, const uint8_t *new_frame) {
+    constexpr size_t kRows = kChunkRows * kRowBytes / kSsd2677RowBytes;
+    esp_err_t err = Command(kUcOld);
+    Level(pins.cs, 0);
+    for (uint16_t first = 0; first < kHeight && err == ESP_OK; first += kRows) {
+        const uint16_t n = static_cast<uint16_t>(kHeight - first < kRows ? kHeight - first : kRows);
+        for (uint16_t r = 0; r < n; ++r) {
+            const size_t src = static_cast<size_t>(FrameRowFor(controller, static_cast<uint16_t>(first + r))) * kRowBytes;
+            uint8_t *dst = bounce + r * kSsd2677RowBytes;
+            for (size_t i = 0; i < kRowBytes; ++i) {
+                const uint16_t pairs = Ssd2677Pack(old_frame[src + i], new_frame[src + i]);
+                dst[2 * i] = static_cast<uint8_t>(pairs >> 8);
+                dst[2 * i + 1] = static_cast<uint8_t>(pairs);
+            }
+        }
+        err = Transmit(bounce, n * kSsd2677RowBytes);
+    }
+    Level(pins.cs, 1);
+    return err;
+}
+
 esp_err_t WaitIdle(uint32_t timeout_ms = kBusyTimeoutMs) {
     const int64_t until = esp_timer_get_time() + static_cast<int64_t>(timeout_ms) * 1000;
     while (Busy(controller, gpio_get_level(pins.busy))) {
@@ -243,11 +268,41 @@ esp_err_t WaitRefresh() {
     return WaitIdle();
 }
 
+// SSD2677: `cmd`, BUSY, then one byte read back on the data line (the SPI
+// device is 3-wire, half duplex for it).
+esp_err_t ReadAfter(uint8_t cmd, uint8_t *out) {
+    esp_err_t err = Command(cmd);
+    if (err == ESP_OK) err = WaitIdle();
+    if (err == ESP_OK) {
+        spi_transaction_t t = {};
+        t.flags = SPI_TRANS_USE_RXDATA;
+        t.rxlength = 8;
+        Level(pins.cs, 0);
+        err = spi_device_polling_transmit(spi, &t);
+        Level(pins.cs, 1);
+        *out = t.rx_data[0];
+    }
+    return err;
+}
+
+// SSD2677: the waveform for the panel's temperature, latched before a refresh.
+esp_err_t LatchSsd2677(uint8_t (*waveform)(uint8_t)) {
+    uint8_t temp = 0xFF;  // a failed read: the coldest waveform
+    esp_err_t err = ReadAfter(kSsd2677Temperature, &temp);
+    last_temp = err == ESP_OK ? temp : -1;
+    if (err == ESP_OK) err = Send(kSsd2677LatchMode);
+    if (err == ESP_OK) err = Send({kSsd2677Waveform, 1, {waveform(temp)}});
+    if (err == ESP_OK) err = Command(kSsd2677Latch);
+    if (err == ESP_OK) err = WaitIdle();
+    vTaskDelay(pdMS_TO_TICKS(10));
+    return err;
+}
+
 void Reset() {
     Level(pins.rst, 1);
     vTaskDelay(pdMS_TO_TICKS(kResetStepMs));
     Level(pins.rst, 0);
-    vTaskDelay(pdMS_TO_TICKS(kResetStepMs));
+    vTaskDelay(pdMS_TO_TICKS(ResetLowMs(controller)));
     Level(pins.rst, 1);
     vTaskDelay(pdMS_TO_TICKS(kResetStepMs + ResetSettleMs(controller)));
 }
@@ -260,6 +315,12 @@ esp_err_t InitController() {
         vTaskDelay(pdMS_TO_TICKS(10));  // fixed, then BUSY (X4 Pro needs both)
         if (err == ESP_OK) err = WaitIdle();
         if (err == ESP_OK) err = SendAll(kSsdInit);
+    } else if (controller == Controller::kSsd2677) {
+        err = WaitIdle();
+        if (err == ESP_OK) err = Send(kSsd2677Psr);
+        if (err == ESP_OK) err = WaitIdle();
+        if (err == ESP_OK) err = SendAll(kSsd2677Init);
+        if (err == ESP_OK) err = WaitIdle();
     } else if (controller == Controller::kUc8179) {
         err = SendAll(kUc8179Init);
     } else {
@@ -274,7 +335,7 @@ esp_err_t InitController() {
 esp_err_t PowerOffUc() {
     esp_err_t err = ESP_OK;
     if (powered) {
-        err = Command(kUcPowerOff);
+        err = controller == Controller::kSsd2677 ? Send(kSsd2677PowerOff) : Command(kUcPowerOff);
         if (err == ESP_OK) err = WaitIdle();
         powered = false;
     }
@@ -333,6 +394,42 @@ esp_err_t RefreshUc(const uint8_t *frame, Mode mode, bool stay_on) {
     Step(3);
     if (err == ESP_OK && !stay_on) err = PowerOffUc();
     Step(4);
+    return err;
+}
+
+// SSD2677: the waveform latched, both frames as pixel pairs, power on (kept
+// with `stay_on`), refresh. A fast refresh pairs the frame on the glass with
+// the new one; a full one the new frame with itself.
+esp_err_t RefreshSsd2677(const uint8_t *frame, Mode mode, bool stay_on) {
+    step_at = esp_timer_get_time();
+    esp_err_t err = LatchSsd2677(mode == Mode::kFull ? Ssd2677FullWaveform : Ssd2677FastWaveform);
+    if (err == ESP_OK) err = PlanePairs(mode == Mode::kFull ? frame : shown, frame);
+    Step(0);
+    if (err == ESP_OK && !powered) {
+        err = Command(kUcPowerOn);
+        if (err == ESP_OK) err = WaitIdle();
+        powered = err == ESP_OK;
+    }
+    Step(1);
+    if (err == ESP_OK) err = Send(kSsd2677Refresh);
+    if (err == ESP_OK) err = WaitRefresh();
+    Step(2);
+    Step(3);  // no old plane to write back: the next refresh sends both
+    if (err == ESP_OK && !stay_on) err = PowerOffUc();
+    Step(4);
+    return err;
+}
+
+esp_err_t RefreshGreySsd2677(const uint8_t *low, const uint8_t *high) {
+    esp_err_t err = asleep ? InitController() : ESP_OK;
+    if (err == ESP_OK) err = LatchSsd2677(Ssd2677GreyWaveform);
+    if (err == ESP_OK) err = PlanePairs(low, high);
+    if (err == ESP_OK) err = Command(kUcPowerOn);
+    if (err == ESP_OK) err = WaitIdle();
+    powered = err == ESP_OK;
+    if (err == ESP_OK) err = Send(kSsd2677Refresh);
+    if (err == ESP_OK) err = WaitRefresh();
+    if (err == ESP_OK) err = PowerOffUc();
     return err;
 }
 
@@ -413,6 +510,9 @@ esp_err_t Init() {
         dev.clock_speed_hz = kSpiHz;
         dev.spics_io_num = -1;  // CS by hand: one pulse per command / data block
         dev.queue_size = 1;
+        if (controller == Controller::kSsd2677) {
+            dev.flags = SPI_DEVICE_HALFDUPLEX | SPI_DEVICE_3WIRE;  // reads its temperature
+        }
         err = spi_bus_add_device(kHost, &dev, &spi);
     }
     if (err != ESP_OK) {
@@ -448,11 +548,16 @@ esp_err_t Refresh(const uint8_t *frame, Mode mode, bool stay_on) {
     }
     const int64_t start = esp_timer_get_time();
     if (err == ESP_OK && grey_shown) {
-        err = ClearGreyUc(frame);
+        // SSD2677: its full refresh drives every pixel anyway.
+        if (controller == Controller::kUc8179) err = ClearGreyUc(frame);
         grey_shown = false;
     }
     if (err == ESP_OK) {
-        err = controller == Controller::kSsd1677 ? RefreshSsd(frame, mode) : RefreshUc(frame, mode, stay_on);
+        switch (controller) {
+            case Controller::kSsd1677: err = RefreshSsd(frame, mode); break;
+            case Controller::kSsd2677: err = RefreshSsd2677(frame, mode, stay_on); break;
+            default: err = RefreshUc(frame, mode, stay_on); break;
+        }
     }
     last_ms = static_cast<uint32_t>((esp_timer_get_time() - start) / 1000);
     last_mode = mode;
@@ -479,7 +584,8 @@ esp_err_t RefreshGrey(const uint8_t *low, const uint8_t *high) {
     xSemaphoreTake(mutex, portMAX_DELAY);
     const int64_t start = esp_timer_get_time();
     PowerOffUc();  // its init resets the controller: not with the booster on
-    const esp_err_t err = RefreshGreyUc(low, high);
+    const esp_err_t err = controller == Controller::kSsd2677 ? RefreshGreySsd2677(low, high)
+                                                              : RefreshGreyUc(low, high);
     last_ms = static_cast<uint32_t>((esp_timer_get_time() - start) / 1000);
     last_grey = true;
     have_old = false;
@@ -541,6 +647,9 @@ void PrintInfo() {
     if (screen_type >= 0) {
         printf("stock      screenType %d (%s)\n", screen_type,
                Name(FromScreenType(static_cast<uint8_t>(screen_type))));
+    }
+    if (controller == Controller::kSsd2677) {
+        printf("temp       %d C (the last refresh's waveform)\n", last_temp);
     }
     printf("refreshes  %" PRIu32 ", last %s in %" PRIu32 " ms\n", refreshes,
            last_grey ? "grey" : last_mode == Mode::kFull ? "full" : "fast", last_ms);

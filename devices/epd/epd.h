@@ -1,8 +1,8 @@
 #pragma once
 
-// The X4 Pro e-ink panel, 800x480 B/W (epd_logic.h: the controller, the frame
-// format, the command bytes). The controller is found at Init (SSD1677,
-// UC8179 or UC8279); nothing is drawn until Refresh, so the picture already
+// The 800x480 B/W e-ink panel (epd_logic.h: the controller, the frame
+// format, the command bytes). The controller is found at Init (X4 Pro:
+// SSD1677, UC8179 or UC8279; Sticky: SSD1677 or SSD2677); nothing is drawn until Refresh, so the picture already
 // on the glass stays. One caller at a time (a mutex).
 
 #include <cstdint>
@@ -25,12 +25,12 @@ Controller Detected();
 // Draws a frame (kFrameBytes: 100 bytes a row, MSB left, bit 1 white) and
 // waits for the panel; it is powered off after. ESP_ERR_TIMEOUT: BUSY never
 // settled.
-// `stay_on` (UC81xx): the panel's power left on after it (127 + 88 ms of a
+// `stay_on` (UC81xx, SSD2677): the panel's power left on after it (127 + 88 ms of a
 // fast refresh's 880 saved while frames keep coming); PowerOff ends it.
 esp_err_t Refresh(const uint8_t *frame, Mode mode, bool stay_on = false);
 esp_err_t PowerOff();
 
-// 4 grey levels (HasGrey: UC8179 only, else ESP_ERR_NOT_SUPPORTED), one full
+// 4 grey levels (HasGrey: UC8179, SSD2677; else ESP_ERR_NOT_SUPPORTED), one full
 // refresh; for still pictures. Two frames in the Refresh format: `low` the
 // low bit of each pixel's level, `high` the high bit (0 black .. 3 white).
 // The next Refresh is a full one, after a pass that clears the grey.

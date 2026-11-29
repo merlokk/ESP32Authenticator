@@ -112,8 +112,10 @@ needed:
 
 - Battery: done, the BQ27220 read only (firmware 0x2002, sealed; our unit: 750
   of 750 mAh, design 7500 raw: x10 for R46); USB present (GPIO9) not read yet.
-- Display: SSD1677 (have it) or SSD2677 (new), the same 800×480, so the
-  480×800 portrait UI fits; the probe on this panel untested.
+- Display: SSD1677 (ours: FLG / VER read 0xff, works) or SSD2677: driver
+  written from Seeed's `ssd2677.c` (found by VER byte 0 = 0x07; 2 bits a
+  pixel, temperature waveforms, grey), not yet seen on a unit: the row order
+  (bottom first) is derived, check `epd test edges` on one.
 - microSD: SPI (`sdspi`) on the panel's bus (the SD driver refuses SPI for
   now: no stores until then), or 1-bit SDMMC on GPIO13 / 14 / 12 through the
   GPIO matrix; card detect.

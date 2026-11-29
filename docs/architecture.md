@@ -46,7 +46,7 @@ Reference ESP-IDF + LVGL project: `../../ai-remote/approver-esp32` ([GitHub](htt
 | `lib/` | third-party git submodules (`lionkey`: our fork, see FIDO2) |
 | `host_test/` | host tests (Unity, MSVC), no board: see Tests |
 | `utils/` | host-side Python tools over the USB console (`device.py`: console session; `console.py`: any command, the raw log; `spiffs.py`: ls/info/rm/get/put; `wallpaper.py`: wallpapers on the card; `firmware.py`: `/sdcard/firmware.bin`, `ota sd`; `ble.py`: ble commands, `kb` text quoting; `screenshot.py`: the screen as a PNG), see [utils/README.md](../utils/README.md) |
-| `devices/` | hardware drivers, one component per device (`hardware`: SoC info, eFuse, USB host connected; `usb`: the USB port, see USB; `spiffs_fs`: SPIFFS on `spiffs` at `/spiffs`, never formatted, it holds stock data on the X4 Pro; `ble`, `ble_kb`, `ble_fido`: see BLE; `wifi`: the radio (`wifi::Radio`), no decisions, stores nothing; `buttons`: GPIO buttons, polled, debounced 25 ms (`button_logic.h`, pure: debounce, short/long press from approver-esp32; single/double/... press: `MultiPress`, 400 ms gap; `key_events.h`, pure: one `KeyTracker` per button: pressed / released edges, long at 600 ms (fired while held), click xN 400 ms after the last release, a press is long or a click, never both; a finger down at boot is no press), pins from the board; `keypad`: the one owner of the board's buttons, a task polling every 10 ms, events in a queue (16, full: dropped and counted) for the UI, listeners called from the task (bindings), `Pressed()` / `HeldMs()` for the rest (FIDO2 presence), console `keys`; `rng`: the hardware RNG (`rng::Fill`, `rng::Hex`; `rng_logic.h`, pure: bytes as hex), true random while BLE or Wi-Fi is on, console `rng`; `crypto`: random bytes from `rng`, SHA-256, AES-256-CBC, AES-256-GCM, HMAC-SHA1 via PSA, HOTP/TOTP (`otp.h`, pure: counter, truncation); `clock`: `rtc::Clock`, see Time; `led`: one WS2812 from UART1, see Boards; `i2c_bus`: the board's I2C bus, leased (from approver-esp32), see Boards; `battery`: CW2017 fuel gauge and charger STAT, see Boards; `sd_card`: microSD over SDMMC, FAT at `/sdcard`, see Boards; `frontlight`: cool and warm LED strings on LEDC, see Boards; `touch`: the GT911 on the leased I2C bus (`gt911_logic.h`, pure), polled by the keypad task, see Boards; `epd`: the e-ink panel (SSD1677 / UC8179 / UC8279, detected), see Boards; `boards`: board classes, see Boards). `devices/config.h`: the board the firmware is built for |
+| `devices/` | hardware drivers, one component per device (`hardware`: SoC info, eFuse, USB host connected; `usb`: the USB port, see USB; `spiffs_fs`: SPIFFS on `spiffs` at `/spiffs`, never formatted, it holds stock data on the X4 Pro; `ble`, `ble_kb`, `ble_fido`: see BLE; `wifi`: the radio (`wifi::Radio`), no decisions, stores nothing; `buttons`: GPIO buttons, polled, debounced 25 ms (`button_logic.h`, pure: debounce, short/long press from approver-esp32; single/double/... press: `MultiPress`, 400 ms gap; `key_events.h`, pure: one `KeyTracker` per button: pressed / released edges, long at 600 ms (fired while held), click xN 400 ms after the last release, a press is long or a click, never both; a finger down at boot is no press), pins from the board; `keypad`: the one owner of the board's buttons, a task polling every 10 ms, events in a queue (16, full: dropped and counted) for the UI, listeners called from the task (bindings), `Pressed()` / `HeldMs()` for the rest (FIDO2 presence), console `keys`; `rng`: the hardware RNG (`rng::Fill`, `rng::Hex`; `rng_logic.h`, pure: bytes as hex), true random while BLE or Wi-Fi is on, console `rng`; `crypto`: random bytes from `rng`, SHA-256, AES-256-CBC, AES-256-GCM, HMAC-SHA1 via PSA, HOTP/TOTP (`otp.h`, pure: counter, truncation); `clock`: `rtc::Clock`, see Time; `led`: one WS2812 from UART1, see Boards; `i2c_bus`: the board's I2C bus, leased (from approver-esp32), see Boards; `battery`: CW2017 fuel gauge and charger STAT, see Boards; `sd_card`: microSD over SDMMC, FAT at `/sdcard`, see Boards; `frontlight`: cool and warm LED strings on LEDC, see Boards; `touch`: the GT911 on the leased I2C bus (`gt911_logic.h`, pure), polled by the keypad task, see Boards; `epd`: the e-ink panel (SSD1677 / UC8179 / UC8279 / SSD2677, detected), see Boards; `boards`: board classes, see Boards). `devices/config.h`: the board the firmware is built for |
 
 ## Config
 
@@ -234,14 +234,16 @@ events like the others. Contacts are kept as the last frame for LVGL
 (`touch::Contact`: the first contact; older than 100 ms, a lost lift frame,
 counts as up). Console `touch` (info, `watch`), `[touch]` in `hwinfo`.
 
-E-ink (`devices/epd`, from FreeInk, MIT): 800x480, 1 bit, MSB left, bit 1
+E-ink (`devices/epd`, from FreeInk, MIT; SSD2677 from Seeed, MIT): 800x480, 1 bit, MSB left, bit 1
 white, 100 bytes a row. The controller is found at boot by reading FLG
 (0x71) and VER (0x70) back over the data line (GPIO11 bit-banged as input,
 two passes): an SSD1677 never answers, a UC81xx's VER byte 2 picks UC8179 or
-UC8279. `epd_logic.h` (pure): detection, the stock screenType map, the RAM
+UC8279, VER byte 0 = 0x07 is an SSD2677 (Sticky; UC-style commands, one plane
+of 2 bits a pixel, old << 1 | new, the waveform latched for the panel's
+temperature read back over 3-wire SPI before each refresh). `epd_logic.h` (pure): detection, the stock screenType map, the RAM
 row order per controller (UC8179: 600 gates, bottom row first, padding
-after; UC8279: padding first; SSD1677: a Y-down window), BUSY polarity
-(SSD1677 high = busy, UC81xx low = busy), the command bytes, the bezel
+after; UC8279: padding first; SSD1677: a Y-down window; SSD2677: bottom row
+first), BUSY polarity (SSD1677 high = busy, UC81xx and SSD2677 low = busy), the command bytes, the bezel
 insets. The driver: SPI2 10 MHz mode 0, CS and DC by hand, planes through a
 4 KB DMA buffer from a PSRAM frame; full and fast refresh (the old plane is
 rewritten after each, so the next fast one diffs against the glass), the
@@ -440,7 +442,7 @@ grey (BT.601, alpha on white), centred (480x800 fills; larger is cropped),
 Atkinson dither (cleaner whites than Floyd-Steinberg on engravings), turned
 onto the panel. `display.wallpaper` (config.json, `config wallpaper`): `grey`
 (default) dithers to 4 evenly spaced levels and draws them with
-`epd::RefreshGrey` where the panel has grey (UC8179; else B/W), `bw` to 1 bit.
+`epd::RefreshGrey` where the panel has grey (UC8179, SSD2677; else B/W), `bw` to 1 bit.
 Grey (`epd_logic.h`, FreeInk's Direct mode as CrossPoint's sleep images): the
 stock gray_full power registers and LUTs after a fresh init, the level's low
 bit in the old plane, the high bit in the new one, one refresh (1.6 s on our
