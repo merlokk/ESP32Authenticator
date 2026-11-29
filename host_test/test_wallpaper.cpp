@@ -171,13 +171,14 @@ void test_power_sleep_holds(void) {
 
 void test_power_sleep_holds_sticky(void) {
     // Active-high switches: SD and touch held low (off), the panel's high;
-    // the charger's CE low (charging goes on); no rail, no frontlight.
+    // the charger's CE low (charging goes on); the latch's D and clock high;
+    // no rail, no frontlight.
     constexpr boards::Sticky b;
     constexpr power::Holds h = power::SleepHolds(b);
-    TEST_ASSERT_EQUAL_size_t(5, h.size);
-    const int8_t pins[] = {17, 47, 10, 42, 39};
-    const uint8_t levels[] = {1, 1, 0, 0, 0};
-    for (size_t i = 0; i < 5; ++i) {
+    TEST_ASSERT_EQUAL_size_t(7, h.size);
+    const int8_t pins[] = {17, 47, 10, 42, 39, 45, 46};
+    const uint8_t levels[] = {1, 1, 0, 0, 0, 1, 1};
+    for (size_t i = 0; i < 7; ++i) {
         TEST_ASSERT_EQUAL_INT8(pins[i], h.items[i].pin);
         TEST_ASSERT_EQUAL_UINT8(levels[i], h.items[i].level);
     }

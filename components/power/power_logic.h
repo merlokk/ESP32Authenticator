@@ -10,7 +10,9 @@
 // power drops without it, a cold boot that loses RTC memory (measured). On
 // the Sticky (active-high switches, hardware-sticky.md#power): SD and touch
 // held low (off), the panel's switch high (its controller asleep, as Seeed's
-// sleep), the charger's CE low (it must not float: charging goes on). Boot
+// sleep), the charger's CE low (it must not float: charging goes on), the
+// power latch's D and clock high (as Seeed: a float could clock it clear,
+// and the board loses its power). Boot
 // releases the same pins (driven to the same levels first) before any
 // driver touches them. Wake: the Power button (RTC ext1, low).
 //
@@ -55,6 +57,8 @@ constexpr Holds SleepHolds(const boards::Board &b, bool hold_rail = true) {
     out.Add(b.frontlight_pins.cool, 0);
     out.Add(b.frontlight_pins.warm, 0);
     out.Add(b.power_pins.charger_enable, 0);  // active low: charge
+    out.Add(b.power_pins.power_hold, 1);
+    out.Add(b.power_pins.power_lock, 1);  // already high: no edge
     return out;
 }
 

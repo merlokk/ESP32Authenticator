@@ -9,6 +9,7 @@
 #include "driver/gpio.h"
 #include "esp_rom_sys.h"
 #include "esp_log.h"
+#include "sdkconfig.h"
 #include "esp_rtc_time.h"
 #include "i2c_bus.h"
 #include "led.h"
@@ -49,6 +50,15 @@ void ClockLatch(int hold) {
     esp_rom_delay_us(10);
     gpio_set_level(static_cast<gpio_num_t>(p.power_lock), 1);
 }
+
+#if CONFIG_AUTH_BOOT_POWER_LATCH
+static_assert(kBoard.power_pins.power_hold == CONFIG_AUTH_BOOT_POWER_HOLD_GPIO &&
+                  kBoard.power_pins.power_lock == CONFIG_AUTH_BOOT_POWER_LOCK_GPIO,
+              "the bootloader's power latch pins (Kconfig) differ from the board's");
+#else
+static_assert(kBoard.power_pins.power_hold == kNoPin,
+              "a board with a power latch: CONFIG_AUTH_BOOT_POWER_LATCH in its sdkconfig.defaults");
+#endif
 
 // The power latch (Sticky): D = hold high, then a rising edge on its clock.
 // Until then the board runs only while Power is held (or on USB).

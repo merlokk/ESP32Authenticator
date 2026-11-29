@@ -5,3 +5,6 @@ CONFIG_ESP_CONSOLE_UART_DEFAULT=y
 # CONFIG_ESP_CONSOLE_USB_SERIAL_JTAG is not set
 CONFIG_ESP_CONSOLE_SECONDARY_NONE=y
 CONFIG_ESP_CONSOLE_UART_BAUDRATE=115200
+# The power latch set by the bootloader (~25 ms after Power, not ~1.5 s):
+# a short press starts the board.
+CONFIG_AUTH_BOOT_POWER_LATCH=y

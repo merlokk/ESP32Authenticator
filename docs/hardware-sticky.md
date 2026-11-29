@@ -88,7 +88,9 @@ reads GPIO9 as "charging": it is USB present; charging is GPIO40.
 - Kept on: a 74AHC1G79 D flip-flop on 3.3 V; its Q turns on Q7, which holds
   Q2's gate low. Firmware: `PWR_HOLD` (D) HIGH, then a rising edge on
   `PWR_LOCK` (clock). Off: `PWR_HOLD` LOW, a rising edge on `PWR_LOCK`, the
-  rail drops once the key is released (on the battery only).
+  rail drops once the key is released (on the battery only). The app gets
+  there ~1.5 s after Power (bootloader image check ~0.6 s, PSRAM test
+  ~0.7 s): our bootloader sets the latch first (`bootloader_components/`).
 - The RTC stays powered (RTC_3V3 LDO from VSYS, diode-ORed with 3.3 V), so
   the time survives a real power-off; RTC memory and the vault key do not.
 - Rails switched by TPS22916 (active-HIGH, 100 k pull-down): panel, touch,
@@ -127,8 +129,9 @@ needed:
   else use 16 MB of it. Our own partition table (no stock one to keep).
 - Power-off: done, not yet tried on the battery. The latch is cut on the
   battery with no PIN kept (`power.keepPinHours` 0, or locked): a real off,
-  Power to start; else deep sleep (on USB: tried, woken by reset). The RTC
-  alarm as a start: not used.
+  Power to start (the bootloader latches it); else deep sleep (on USB:
+  tried, 2.5 s from `off` to sleep, a timer wake works; the latch pins held
+  high). The RTC alarm as a start: not used.
 - Extras (optional): buzzer for FIDO2 presence, IMU, SHT40, microphone.
 
 ## Stock firmware

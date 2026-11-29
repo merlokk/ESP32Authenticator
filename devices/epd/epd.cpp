@@ -607,10 +607,10 @@ esp_err_t Sleep() {
     esp_err_t err = ESP_OK;
     if (!asleep) {
         if (controller == Controller::kSsd1677) {
-            err = SendAll(kSsdPowerOff);
-            if (err == ESP_OK) err = Command(kSsdActivate);
-            if (err == ESP_OK) err = WaitRefresh();
-            if (err == ESP_OK) err = Send(kSsdDeepSleep);
+            // Its analog part is already off (a full refresh's 0xF7 turns it
+            // off, a fast one is followed by 0x03; a reset leaves it off).
+            // Another 0x03 + activate never drops BUSY (Sticky): 30 s lost.
+            err = Send(kSsdDeepSleep);
         } else {
             err = PowerOffUc();
             if (err == ESP_OK) err = Send(kUcDeepSleep);

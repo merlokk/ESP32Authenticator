@@ -1,0 +1,23 @@
+menu "ESP32 Authenticator"
+
+    config AUTH_BOOT_POWER_LATCH
+        bool "Set the board's power latch in the bootloader"
+        default n
+        help
+            The reTerminal Sticky's 3.3 V rail stays on only while Power is held
+            until the firmware sets its latch: the bootloader sets it within
+            ~25 ms (bootloader_components/power_latch), not the app ~1.5 s in.
+            On for the Sticky (sdkconfig.defaults.sticky); the pins must match
+            its board class (a static_assert in boards).
+
+    config AUTH_BOOT_POWER_HOLD_GPIO
+        int "Power latch D (hold) GPIO"
+        depends on AUTH_BOOT_POWER_LATCH
+        default 45
+
+    config AUTH_BOOT_POWER_LOCK_GPIO
+        int "Power latch clock (lock) GPIO"
+        depends on AUTH_BOOT_POWER_LATCH
+        default 46
+
+endmenu
