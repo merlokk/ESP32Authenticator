@@ -98,6 +98,32 @@ reads GPIO9 as "charging": it is USB present; charging is GPIO40.
 - Seeed's example sleeps instead (Hold AI ~2 s): HIGH held on GPIO45, 46, 47;
   LOW on touch EN and RST, mic EN, SD EN, buzzer; GPIO4 as the EXT1 wake.
 
+### On and off (our firmware)
+
+Tried on our unit, on USB and on the battery: Power starts it every time.
+
+- Off (Power held, Power x3, idle, `off`): wallpaper, panel asleep, Power
+  released, then one of two (`power::OffWayFor`):
+  - cut: on the battery, no PIN kept (`power.keepPinHours` 0 or locked), no
+    timer wake. The latch cleared, the rail drops: nothing runs but the RTC;
+    a cold boot, the PIN again.
+  - deep sleep: on USB (GPIO9 high: 5 V keeps the rail on, a cut would not
+    hold), a PIN kept, or a timer wake. Power (GPIO4, ext1 low) wakes it;
+    also after a cut that left it running 1 s (USB came, Power pressed).
+- On from a cut: the rail lives only while Power is held until the latch is
+  set; the bootloader sets it ~25 ms in (`CONFIG_AUTH_BOOT_POWER_LATCH`),
+  the app would take ~1.5 s and a short press would not start it. A
+  bootloader comes only with `idf.py flash`, never by OTA.
+- Held through deep sleep: the latch's D and clock high (a floating clock,
+  1 M pull-down only, could clear it and drop the power), the panel switch
+  and RST high, SD and touch switches low, the charger's CE low.
+- At boot the touch rail goes on before its I2C bus: the bus pull-ups sit on
+  that rail.
+- SSD1677 sleep: straight to deep sleep (0x10). Its analog part is off after
+  every refresh; another power-off (0x22 = 0x03, activate) never drops BUSY:
+  30 s lost before the sleep, Power dead meanwhile (the old "wakes 1 in 10").
+- The RTC alarm as a start (INT on Q2): not used.
+
 ## Porting
 
 Done (`sticky.h`, not yet tried on a unit): the board class (Up = Left,
@@ -127,11 +153,8 @@ needed:
   flash`.
 - Flash: 32 MB needs 4-byte addressing on quad flash (ESP-IDF: experimental);
   else use 16 MB of it. Our own partition table (no stock one to keep).
-- Power-off: done, not yet tried on the battery. The latch is cut on the
-  battery with no PIN kept (`power.keepPinHours` 0, or locked): a real off,
-  Power to start (the bootloader latches it); else deep sleep (on USB:
-  tried, 2.5 s from `off` to sleep, Power and a timer wake it every time;
-  the latch pins held high). The RTC alarm as a start: not used.
+- Power-off: done, tried on USB and on the battery
+  ([On and off](#on-and-off-our-firmware)).
 - Extras (optional): buzzer for FIDO2 presence, IMU, SHT40, microphone.
 
 ## Stock firmware
