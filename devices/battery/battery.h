@@ -1,7 +1,8 @@
 #pragma once
 
 // The board's battery: voltage and level from the fuel gauge (CW2017 on the
-// X4 Pro, cw2017_logic.h), charging from the charger's STAT line. Without
+// X4 Pro, cw2017_logic.h; BQ27220 on the Sticky, bq27220_logic.h, read only),
+// charging from the charger's STAT line. Without
 // either, the readout says so.
 
 #include <cstdint>

@@ -105,6 +105,10 @@ void test_boards_sticky(void) {
     TEST_ASSERT_EQUAL_INT(39, kSticky.power_pins.charger_enable);
     TEST_ASSERT_EQUAL_INT(45, kSticky.power_pins.power_hold);
     TEST_ASSERT_EQUAL_INT(46, kSticky.power_pins.power_lock);
+    TEST_ASSERT_EQUAL_UINT16(100, kSticky.gauge_sense_milliohm);  // R46
+    TEST_ASSERT_FALSE(kSticky.has_native_usb);
+    TEST_ASSERT_EQUAL_UINT16(0, kX4.gauge_sense_milliohm);
+    TEST_ASSERT_TRUE(kX4.has_native_usb);
     TEST_ASSERT_EQUAL_UINT16(0, kSticky.fido_reset_window_s);
     TEST_ASSERT_TRUE(kSticky.fido_max_credentials <= boards::kMaxFidoCredentials);
 }

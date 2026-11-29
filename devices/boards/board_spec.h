@@ -132,6 +132,9 @@ public:
     // The chip's USB (GPIO19/20) on the connector: the console, FIDO2 over USB
     // HID, the card reader. Without it the console is UART0 (sdkconfig).
     bool has_native_usb = true;
+    // The fuel gauge's sense resistor when its calibration assumes another
+    // (BQ27220: TI's 10 mOhm); 0: read as the gauge reports.
+    uint16_t gauge_sense_milliohm = 0;
 
     // The BLE name when config.json `ble.name` is empty (1..29 bytes: the
     // scan response).

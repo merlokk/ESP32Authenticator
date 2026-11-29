@@ -23,6 +23,9 @@ public:
         battery = BatteryType::kBq27220;
         has_sd_card = true;
         has_native_usb = false;  // CH343P on UART0; GPIO19/20 are the microphone
+        // R46 is 100 mOhm; the BQ27220 counts for TI's 10 (design capacity reads
+        // 7500 for the 750 mAh cell): current and charge are 10x.
+        gauge_sense_milliohm = 100;
         fido_max_credentials = 125;  // SD card, as the X4 Pro
         fido_reset_window_s = 0;    // a display: the screen asks
         max_records = 500;          // SD card

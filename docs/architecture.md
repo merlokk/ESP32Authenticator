@@ -216,6 +216,12 @@ decision: none / soft reset / profile upload. `battery::Init()` after
 (stock loads the same one), so it is only written when it differs. Readouts:
 `battery` (console), `[battery]` in `hwinfo`, the BLE Battery Level
 (`battery::Level()`, 100 without a reading).
+On the Sticky a BQ27220 at 0x55 (`bq27220_logic.h`, pure): read only (the
+maker's CEDV setup stays), checked by Control DEVICE_NUMBER = 0x0220; voltage,
+SoC, current, charge, temperature, status; current and charge scaled by the
+board's `gauge_sense_milliohm` (R46 100 mOhm against TI's 10: the gauge
+reports a 7500 mAh design for the 750 mAh cell); `battery regs` dumps the
+words. Charging: GPIO40 low (STAT, open drain, pulled up).
 
 Touch (`devices/touch`, sequence from FreeInk): GT911, power GPIO2 active
 low (50 ms), reset RST GPIO4 with INT GPIO10 low (address 0x5D; else high,

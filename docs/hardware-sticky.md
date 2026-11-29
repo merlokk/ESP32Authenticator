@@ -110,7 +110,8 @@ on our unit 2026-11-29: console, SSD1677 (detected as the default: FLG reads
 0xff), GT911, the three buttons, PCF8563, charging on GPIO40 work. Still
 needed:
 
-- Battery: a BQ27220 driver (the gauge says "no driver yet"); USB = GPIO9.
+- Battery: done, the BQ27220 read only (firmware 0x2002, sealed; our unit: 750
+  of 750 mAh, design 7500 raw: x10 for R46); USB present (GPIO9) not read yet.
 - Display: SSD1677 (have it) or SSD2677 (new), the same 800×480, so the
   480×800 portrait UI fits; the probe on this panel untested.
 - microSD: SPI (`sdspi`) on the panel's bus (the SD driver refuses SPI for
