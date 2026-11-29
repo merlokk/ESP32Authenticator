@@ -2,7 +2,8 @@
 
 // Build-time hardware choice: the board this firmware is built for. Everything
 // else (clock, display, touch, LED, SD, pins) follows from the board's class in
-// boards/. Change kBoardId and rebuild.
+// boards/. Set by the build: `idf.py -DAUTH_BOARD=sticky build` (CMakeLists.txt
+// defines AUTH_BOARD_ID); without it (host tests) the X4 Pro.
 //
 // Included by path ("../config.h" from boards/), not on any include path:
 // components/config/config.h is the config.json layer.
@@ -17,6 +18,10 @@ enum class BoardId : uint8_t {
     kSticky,  // Seeed reTerminal Sticky (boards/sticky.h; drivers in progress)
 };
 
-inline constexpr BoardId kBoardId = BoardId::kX4Pro;
+#ifndef AUTH_BOARD_ID
+#define AUTH_BOARD_ID kX4Pro
+#endif
+
+inline constexpr BoardId kBoardId = BoardId::AUTH_BOARD_ID;
 
 }  // namespace boards

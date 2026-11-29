@@ -21,14 +21,18 @@ git -C lib/lionkey submodule update --init lib/tinycbor crypto/micro-ecc crypto/
 
 ```powershell
 idf.py set-target esp32s3   # once
-idf.py build
+idf.py build                # X4 Pro
 idf.py -p COM6 flash
+idf.py -B build-sticky -DAUTH_BOARD=sticky build   # another board: its own directory
 ```
 
-- Dev board: bare ESP32-S3 (8 MB octal PSRAM, 16 MB flash) on USB Serial/JTAG
-  (`kBoardId` in `devices/config.h` picks the board).
-- reTerminal Sticky (`kSticky`): USB-C is a CH343P UART bridge (no native USB),
-  plain `idf.py flash`; [hardware-sticky.md](hardware-sticky.md#porting).
+- The board: `-DAUTH_BOARD=` `x4pro` (default), `sticky`, `dev`; kept in the
+  build directory's cache (`CMakeLists.txt` -> `AUTH_BOARD_ID` ->
+  `devices/config.h`), so one directory per board.
+- Dev board: bare ESP32-S3 (8 MB octal PSRAM, 16 MB flash) on USB Serial/JTAG.
+- reTerminal Sticky (`sticky`, firmware not finished): USB-C is a CH343P UART
+  bridge (no native USB), plain `idf.py flash`;
+  [hardware-sticky.md](hardware-sticky.md#porting).
 - A board running a TinyUSB app (PID 4001) ignores DTR/RTS. Enter download
   mode by hand: hold BOOT, press RESET.
 - Run `idf.py` from the project root or pass `-C <project>`: from a
@@ -52,9 +56,10 @@ e.g. `0.2.0-3-gabc1234` (no tag: `version.txt` and the commit count)
 `idf.py reconfigure` to pick up a new commit.
 
 Release: pushing an `x.y.z` tag (`git tag 0.6.0 && git push origin 0.6.0`) runs
-`.github/workflows/release.yml`: ESP-IDF v6.0.2 in Docker builds the app and puts
-`esp32-authenticator-<tag>.bin` (the OTA image) and its `.sha256` into the
-tag's GitHub release (created with generated notes if missing).
+`.github/workflows/release.yml`: ESP-IDF v6.0.2 in Docker builds the app for
+each board (x4pro, sticky; a job each) and puts
+`esp32-authenticator-<board>-<tag>.bin` (the OTA image) and its `.sha256`
+into the tag's GitHub release (created with generated notes if missing).
 
 ## Utils
 

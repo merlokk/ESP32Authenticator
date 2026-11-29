@@ -1,6 +1,8 @@
-# On an x.y.z git tag (no "v"): builds the firmware with ESP-IDF and puts the app
-# image (the one OTA takes) and its SHA-256 into the GitHub release of that tag.
-#   esp32-authenticator-<tag>.bin, esp32-authenticator-<tag>.bin.sha256
+# On an x.y.z git tag (no "v"): builds the firmware with ESP-IDF for every board
+# and puts the app images (the ones OTA takes) and their SHA-256 into the GitHub
+# release of that tag:
+#   esp32-authenticator-<board>-<tag>.bin, esp32-authenticator-<board>-<tag>.bin.sha256
+# Boards: x4pro, sticky (the Sticky's firmware is not finished: docs/hardware-sticky.md).
 
 name: Release
 
@@ -16,6 +18,10 @@ jobs:
   build:
     runs-on: ubuntu-latest
     container: espressif/idf:v6.0.2
+    strategy:
+      fail-fast: false
+      matrix:
+        board: [x4pro, sticky]
     defaults:
       run:
         shell: bash
@@ -35,23 +41,24 @@ jobs:
       - name: Build
         run: |
           . "$IDF_PATH/export.sh"
-          idf.py build
+          idf.py -B "build-${{ matrix.board }}" -DAUTH_BOARD=${{ matrix.board }} build
 
       - name: Package
         run: |
-          ver=$(python3 -c "import json; print(json.load(open('build/project_description.json'))['project_version'])")
-          name="esp32-authenticator-${GITHUB_REF_NAME}.bin"
+          out="build-${{ matrix.board }}"
+          ver=$(python3 -c "import json; print(json.load(open('$out/project_description.json'))['project_version'])")
+          name="esp32-authenticator-${{ matrix.board }}-${GITHUB_REF_NAME}.bin"
           echo "Firmware version: $ver"
           if [ "$GITHUB_REF_TYPE" = tag ] && [[ "$ver" != "${GITHUB_REF_NAME}-0-g"* ]]; then
             echo "::error::the image version $ver is not the tag $GITHUB_REF_NAME"; exit 1
           fi
           mkdir dist
-          cp build/esp32-authenticator.bin "dist/$name"
+          cp "$out/esp32-authenticator.bin" "dist/$name"
           (cd dist && sha256sum "$name" > "$name.sha256")
 
       - uses: actions/upload-artifact@v5
         with:
-          name: firmware
+          name: firmware-${{ matrix.board }}
           path: dist/
 
   release:
@@ -63,7 +70,8 @@ jobs:
     steps:
       - uses: actions/download-artifact@v5
         with:
-          name: firmware
+          pattern: firmware-*
+          merge-multiple: true
           path: dist
 
       # A release made by hand for the tag gets the files; else a new one with generated notes.

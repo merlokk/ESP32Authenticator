@@ -186,7 +186,8 @@ SPI sharing SCK / MOSI with the display), `has_frontlight`, and GPIOs for the
 buttons (Left, Right, Power; Left is FIDO2 user presence) and every device
 with the power switches' polarity, the charger (STAT polarity, enable, USB
 present) and a power latch, and `fido_max_credentials` (the size of
-`fido.bin`). Chosen at build time: `kBoardId` in `devices/config.h` ->
+`fido.bin`). Chosen at build time: `idf.py -DAUTH_BOARD=x4pro|sticky|dev`
+-> `kBoardId` in `devices/config.h` ->
 `boards::kBoard` (`board.h`, constexpr); `CheckPins` (no shared GPIO but
 the SPI SD's SCK / MOSI, no USB/flash/PSRAM pin, every device has its pins, a
 valid id) is a `static_assert` and a host test.
