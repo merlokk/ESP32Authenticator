@@ -2,118 +2,129 @@
 
 Second target board (planned): a 3.97" e-ink ESP32-S3 terminal with touch,
 three buttons, sensors and magnets. Not yet supported by the firmware: what
-it needs is under [Porting](#porting). From Seeed's docs and the ESP-IDF
-example `pin_config.h` (see [Sources](#sources)); nothing here is measured on
-a unit yet.
+it needs is under [Porting](#porting). From the schematic (Rev 01,
+2026-06-05), Seeed's docs and its ESP-IDF example (see [Sources](#sources));
+nothing here is measured on a unit yet.
 
 ## Specs
 
 | Item | Value |
 |---|---|
-| MCU | ESP32-S3 (module not stated) |
-| Flash | 32 MB QSPI |
-| PSRAM | 8 MB octal, 80 MHz |
+| MCU | ESP32-S3R8 (bare chip, 8 MB octal PSRAM inside), 40 MHz crystal, chip antenna ECT818000500 |
+| Flash | 32 MB W25Q256JVEIQ, quad, 3.3 V (VDD_SPI) |
 | Radio | 2.4 GHz Wi-Fi, BLE 5.0 |
-| Display | 3.97" e-ink, 800×480 B/W, 4 grey levels, 235 PPI; SSD1677 or SSD2677 (detected) |
-| Touch | GT911 capacitive (own I2C bus) |
+| Display | 3.97" e-ink, 800×480 B/W, 4 grey levels, 235 PPI; SSD1677 or SSD2677 (detected); 24-pin FPC, booster on the board (GDR / RESE), BS1 low: 4-wire SPI |
+| Touch | GT911 capacitive, own I2C bus, own power switch |
 | Frontlight | none |
-| Input | AI/OK (power, GPIO4), Up, Down; Reset in a hole (CHIP_PU) |
-| LED | red/green charging LED by the USB-C port, not on a GPIO |
-| Buzzer | PWM, GPIO48 |
+| Input | Power (GPIO4, also switches the power on), Up, Down; Reset in a hole (CHIP_PU) |
+| LEDs | green: USB power present (no GPIO); red: charging (BQ25616 STAT, GPIO40) |
+| Buzzer | FUET-5018 transducer through a CJ2324 FET, GPIO48 |
 | Sensors | SHT40 (temperature, humidity), LSM6DS3TR-C (IMU) |
-| Microphone | PDM |
-| Storage | microSD over SPI (shares SPI2 with the panel), card detect |
-| RTC | PCF8563 |
-| Battery | 750 mAh, BQ27220 fuel gauge, BQ25616 charger |
-| USB | USB-C through a CH343P USB-UART bridge (UART0); native USB pins carry the microphone |
+| Microphone | MSM261DDB020 PDM, left channel, own power switch |
+| Storage | microSD (ST-TF-003J), own power switch; D1 / D2 not wired: SPI or 1-bit SD only |
+| RTC | PCF8563M on an always-on LDO (RTC_3V3); its INT switches the board on |
+| Battery | 750 mAh, BQ27220 fuel gauge (100 mOhm sense), BQ25616 charger: 555 mA charge, 937 mA input limit, 4.2 V |
+| Power | TPS631000 buck-boost VSYS → 3.3 V (1 A), switched on by the Power button, the RTC alarm or USB 5 V; kept on by a latch (see [Power](#power)) |
+| USB | USB-C to a CH343P USB-UART only (UART0), DTR / RTS auto-reset; ESP32-S3 USB pins carry the microphone |
 | Size | 106×65.5×7.3 mm, 70 g, IP40, N52 magnets in the corners |
 
 ## Pinout
 
-| GPIO | Function | Notes |
+| GPIO | Net | Notes |
 |---|---|---|
-| 0 | I2C1 SCL (sensors) | boot-strap pin |
+| 0 | I2C1 SCL (sensors) | boot-strap; also the CH343P auto-boot (`UART_BOOT`) |
 | 1 | I2C1 SDA (sensors) | |
-| 2 | I2C0 SCL (touch) | |
-| 3 | I2C0 SDA (touch) | |
-| 4 | Button AI/OK (power) | active-LOW, pull-up; deep sleep wake (EXT1, any low) |
-| 5 | Button Up | active-LOW, pull-up |
-| 6 | Button Down | active-LOW, pull-up |
-| 7 | IMU INT | LSM6DS3TR-C |
-| 8 | SD CS | keep HIGH while the panel is set up |
-| 9 | External power detect | input, HIGH = USB present (the example reads it as "charging") |
-| 10 | SD power enable | active-HIGH |
-| 11 | SD card detect | LOW = card in |
-| 12 | SPI MISO | SD only |
-| 13 | SPI SCK | panel + SD |
-| 14 | SPI MOSI | panel + SD |
+| 2 | I2C0 SCL (touch) | 4.7 k pull-up to the touch rail |
+| 3 | I2C0 SDA (touch) | 4.7 k pull-up to the touch rail |
+| 4 | `PWR_BUTTON` | active-LOW, 10 k pull-up; through a diode from the power key; deep sleep wake |
+| 5 | Button Up | active-LOW, 10 k pull-up + 100 nF |
+| 6 | Button Down | active-LOW, 10 k pull-up + 100 nF |
+| 7 | `BFG_INT` + `6D_INTn` | BQ27220 GPOUT (diode, 10 k pull-up) and the IMU INT1 on one line: INT1 must be open-drain, active-low |
+| 8 | SD CS (DAT3) | 10 k pull-up |
+| 9 | `PWR_IN_VOLT` | USB 5 V / 2 (5.1 k / 5.1 k): ADC1, or HIGH = USB present |
+| 10 | SD power enable | active-HIGH (TPS22916, 100 k pull-down) |
+| 11 | SD card detect | LOW = card in; no pull-up fitted (R45): use the internal one |
+| 12 | SD MISO (DAT0) | 10 k pull-up |
+| 13 | SPI SCK | panel + SD (CLK) |
+| 14 | SPI MOSI | panel SDA + SD CMD |
 | 15 | EPD CS | |
 | 16 | EPD DC | |
 | 17 | EPD RST | |
 | 18 | EPD BUSY | |
-| 19 | Mic CLK | PDM; USB D− on the chip: native USB unusable |
+| 19 | Mic CLK | 22 R; USB D− on the chip: native USB unusable |
 | 20 | Mic DATA | USB D+ on the chip |
-| 21 | Touch INT | |
-| 38 | Mic power enable | active-HIGH |
-| 39 | Charger enable (`EN_BAT_CHGn`) | active-LOW: drive LOW to charge |
-| 41 | Touch RST | |
-| 42 | Touch power enable | active-HIGH |
-| 43 | UART0 TX | to the CH343P |
+| 21 | Touch INT | 10 k pull-up to the touch rail |
+| 38 | Mic power enable | active-HIGH (TPS22916) |
+| 39 | `EN_BAT_CHGn` | charger CE, active-LOW: LOW = charge |
+| 40 | `CHARGE_STATE` | BQ25616 STAT, open drain: LOW = charging (lights the red LED) |
+| 41 | Touch RST | 10 k pull-up to the touch rail |
+| 42 | Touch power enable | active-HIGH (TPS22916) |
+| 43 | UART0 TX | 499 R, to the CH343P |
 | 44 | UART0 RX | |
-| 45 | Power hold | drive HIGH first thing; boot-strap pin (VDD_SPI) |
-| 46 | Power lock | drive HIGH; boot-strap pin |
-| 47 | EPD power enable | active-HIGH |
-| 48 | Buzzer | LEDC PWM |
+| 45 | `PWR_HOLD` | the latch's D; boot-strap (VDD_SPI: must be LOW at reset, the flash is 3.3 V) |
+| 46 | `PWR_LOCK` | the latch's clock (rising edge), 1 M pull-down; boot-strap |
+| 47 | EPD power enable | active-HIGH (TPS22916) |
+| 48 | Buzzer | active-HIGH, 100 k pull-down |
 
-Power-up order (Seeed example): GPIO45, GPIO46 HIGH → 100 ms → SD CS HIGH, SD
-power on → I2C1 → panel → touch → SD.
+Not on a GPIO: the BQ25616 PG (`VSYS_PG`), the RTC CLKOUT. The Seeed example
+reads GPIO9 as "charging": it is USB present; charging is GPIO40.
 
 ## I2C devices
 
 | Bus | Addr | Device |
 |---|---|---|
-| I2C1 (SDA 1 / SCL 0), 400 kHz | 0x44 | SHT40 |
-| | 0x51 | PCF8563 RTC |
-| | 0x55 | BQ27220 fuel gauge (Seeed: 100 mOhm sense resistor, not the 10 mOhm default) |
-| | 0x6A | LSM6DS3TR-C IMU |
-| I2C0 (SDA 3 / SCL 2), 400 kHz | 0x5D / 0x14 | GT911 (address not stated by Seeed) |
+| I2C1 (SDA 1 / SCL 0), 2 k pull-ups | 0x44 | SHT40-AD1B |
+| | 0x51 | PCF8563M RTC |
+| | 0x55 | BQ27220 fuel gauge (R46 100 mOhm, NTC NCP15XH103 on BIN) |
+| | 0x6A | LSM6DS3TR-C IMU (SDO low) |
+| I2C0 (SDA 3 / SCL 2), 4.7 k pull-ups | 0x5D / 0x14 | GT911 (by INT at reset; INT pulled up) |
 
-## Deep sleep (Seeed example)
+## Power
 
-Hold AI ~2 s; wait for the release; hold HIGH: GPIO45, 46, 47 (panel stays
-powered, asleep); hold LOW: touch EN and RST, mic EN, SD EN, buzzer; GPIO4
-input with pull-up as the EXT1 wake (any low), `gpio_deep_sleep_hold_en()`.
-At boot: set GPIO45/46 HIGH before `gpio_hold_dis`, so the power latch
-never drops. Whether releasing GPIO45 powers the board off on the battery:
-to check on a unit.
+- On: the Power key pulls the gate of the P-FET Q2 low (VSYS → the
+  TPS631000 EN). The RTC INT (`VDD_3V3_ENn`) does the same: an RTC alarm
+  starts a board that is fully off. USB 5 V drives EN through a diode: on
+  USB the 3.3 V rail is always on.
+- Kept on: a 74AHC1G79 D flip-flop on 3.3 V; its Q turns on Q7, which holds
+  Q2's gate low. Firmware: `PWR_HOLD` (D) HIGH, then a rising edge on
+  `PWR_LOCK` (clock). Off: `PWR_HOLD` LOW, a rising edge on `PWR_LOCK`, the
+  rail drops once the key is released (on the battery only).
+- The RTC stays powered (RTC_3V3 LDO from VSYS, diode-ORed with 3.3 V), so
+  the time survives a real power-off; RTC memory and the vault key do not.
+- Rails switched by TPS22916 (active-HIGH, 100 k pull-down): panel, touch,
+  SD, microphone. The touch pull-ups sit on the touch rail.
+- Seeed's example sleeps instead (Hold AI ~2 s): HIGH held on GPIO45, 46, 47;
+  LOW on touch EN and RST, mic EN, SD EN, buzzer; GPIO4 as the EXT1 wake.
 
 ## Porting
 
 Against the X4 Pro ([hardware.md](hardware.md)) the firmware needs:
 
 - A `Sticky` board class (`devices/boards`, `BoardId::kSticky`): buttons Up /
-  Down / OK instead of Left / Right / Power + Home (FIDO2 presence and the
+  Down / Power instead of Left / Right / Power + Home (FIDO2 presence and the
   page keys remapped), no frontlight, no WS2812 LED, `board` `sticky` in the
   server status and firmware list.
-- Two I2C buses: the leased `i2c_bus` for the sensors bus, touch on its own.
+- Two I2C buses: the leased `i2c_bus` for the sensors, touch on its own.
 - Clock: PCF8563 = the BM8563 driver (`bm8563_logic.h`), its first tick may
   differ (PCF8563 0.5078 s).
-- Battery: a BQ27220 driver (new) instead of the CW2017; charging = GPIO9;
-  GPIO39 LOW.
-- Display: SSD1677 (have it) or SSD2677 (new), 3.97" at the same 800×480, so
-  the 480×800 portrait UI fits; panel power on GPIO47; SPI shared with SD
-  (one bus, two devices).
-- microSD over SPI (`sdspi`) instead of SDMMC; card detect.
+- Battery: a BQ27220 driver (new) instead of the CW2017; charging = GPIO40
+  LOW, USB = GPIO9; GPIO39 LOW.
+- Display: SSD1677 (have it) or SSD2677 (new), the same 800×480, so the
+  480×800 portrait UI fits; panel power on GPIO47; SPI shared with SD.
+- microSD: SPI (`sdspi`) on the shared bus, or 1-bit SDMMC on GPIO13 / 14 /
+  12 through the GPIO matrix (pins shared with the panel); card detect.
 - USB: console over UART0 / CH343P only. No USB FIDO2/U2F HID, no TinyUSB
   modes, no USB card reader: FIDO2 over BLE only. Flashing: plain `idf.py
-  flash` (the CH343P drives EN / IO0).
-- Flash 32 MB: our own partition table (no stock one to keep); bootloader and
-  app from us.
-- Power: hold GPIO45/46 HIGH at boot and through sleep; wake on GPIO4.
+  flash`.
+- Flash: 32 MB needs 4-byte addressing on quad flash (ESP-IDF: experimental);
+  else use 16 MB of it. Our own partition table (no stock one to keep).
+- Power: the latch at boot (`PWR_HOLD` HIGH, `PWR_LOCK` edge); power-off
+  either the latch (real off, RTC alarm or Power to start; the vault key is
+  lost) or deep sleep as now. GPIO45 never HIGH at a chip reset.
 - Extras (optional): buzzer for FIDO2 presence, IMU, SHT40, microphone.
 
 ## Sources
 
+- [Schematic (PDF)](https://files.seeedstudio.com/wiki/reterminal_sticky/res/reTerminal_Sticky_Schematic_diagram_260609.pdf), KiCad, Rev 01, 2026-06-05, 10 sheets
 - [Seeed: hardware overview](https://www.seeedstudio.com/sticky/docs/en/device-guide/hardware-overview/), [ESP-IDF basics](https://www.seeedstudio.com/sticky/docs/en/device-guide/esp-basics), [Arduino peripherals](https://www.seeedstudio.com/sticky/docs/en/device-guide/arduino-peripherals)
 - [OSHW-reTerminal-Sticky](https://github.com/Seeed-Projects/OSHW-reTerminal-Sticky): ESP-IDF example ([`pin_config.h`](https://github.com/Seeed-Projects/OSHW-reTerminal-Sticky/blob/main/examples/esp-idf/dashboard/main/pin_config.h), `board/board.cpp`, `devices/sticky_*.cpp`, `components/seeed_epaper`: SSD1677 / SSD2677 / UC8179 drivers), factory firmware
-- [Schematic (PDF)](https://files.seeedstudio.com/wiki/reterminal_sticky/res/reTerminal_Sticky_Schematic_diagram_260609.pdf) (not yet read)
