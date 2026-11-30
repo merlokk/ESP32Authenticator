@@ -29,7 +29,7 @@ def pytest_addoption(parser):
     g.addoption("--device", default=None,
                 help="pick the device whose name contains this text")
     g.addoption("--console", default=None,
-                help="serial port of our firmware's console (e.g. COM6): power "
+                help="serial port of our firmware's console (e.g. COM7): power "
                      "cycles over BLE by `reboot`")
     g.addoption("--pin", default=os.environ.get("FIDO_PIN"),
                 help="authenticator PIN (or FIDO_PIN env); asked if the key has one")

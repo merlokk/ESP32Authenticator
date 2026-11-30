@@ -1,14 +1,14 @@
 """BLE control over the USB console.
 
-  python utils/ble.py -p COM6                       device usage, then info
-  python utils/ble.py -p COM6 on | off | info | bonds | conns | disconnect
-  python utils/ble.py -p COM6 pair [seconds]        waits, prints the passkey
-  python utils/ble.py -p COM6 pair [seconds] --bg   opens the window, returns
-  python utils/ble.py -p COM6 pair stop             closes the window
-  python utils/ble.py -p COM6 use <#|addr|any>      switch the target host
-  python utils/ble.py -p COM6 unpair <#|addr|all>
-  python utils/ble.py -p COM6 kb <text...>          type text (US layout)
-  python utils/ble.py -p COM6 kb --stdin            type text read from stdin
+  python utils/ble.py -p COM7                       device usage, then info
+  python utils/ble.py -p COM7 on | off | info | bonds | conns | disconnect
+  python utils/ble.py -p COM7 pair [seconds]        waits, prints the passkey
+  python utils/ble.py -p COM7 pair [seconds] --bg   opens the window, returns
+  python utils/ble.py -p COM7 pair stop             closes the window
+  python utils/ble.py -p COM7 use <#|addr|any>      switch the target host
+  python utils/ble.py -p COM7 unpair <#|addr|all>
+  python utils/ble.py -p COM7 kb <text...>          type text (US layout)
+  python utils/ble.py -p COM7 kb --stdin            type text read from stdin
 
 Exit code 1 when the device reports an error.
 """
@@ -77,7 +77,7 @@ def cmd_kb(dev: Device, args) -> int:
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__,
                                      formatter_class=argparse.RawDescriptionHelpFormatter)
-    parser.add_argument("-p", "--port", required=True, help="serial port, e.g. COM6")
+    parser.add_argument("-p", "--port", required=True, help="serial port, e.g. COM7")
     sub = parser.add_subparsers(dest="cmd")
     for name, help_text in (("on", "start the BLE stack"), ("off", "stop it"),
                             ("info", "state summary"), ("bonds", "numbered bond list"),

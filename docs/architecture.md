@@ -7,7 +7,7 @@ Target and status. Screen design and the open questions: [x4-design.md](x4-desig
 | Function | Status |
 |---|---|
 | FIDO2 key (CTAP 2.3, U2F) over BLE | done |
-| FIDO2 / U2F over USB | done (CTAPHID, `usb.mode` serial+fido) |
+| FIDO2 / U2F over USB | done (CTAPHID, `usb.mode` serial+fido; not on the Sticky: no native USB) |
 | BLE keyboard: types login / password / TOTP | done (a tap on the password list) |
 | Password generator (as merlokk.com/password-generator) | done (a swipe right on the list; `passgen`: EFF / BIP-39 / SLIP-39 in the firmware, config.json `generator`) |
 | TOTP codes | done (`crypto::Totp`, console `totp`, the list, the site) |
@@ -468,7 +468,9 @@ the console.
 
 ## USB
 
-`devices/usb`: one port, three saved modes (`usb.mode`, `usb mode`,
+Not on the Sticky (`has_native_usb` false): its console is UART0 through a
+CH343P, so no USB modes, FIDO2 over USB or card reader; `usb::Init` is not
+called. `devices/usb`: one port, three saved modes (`usb.mode`, `usb mode`,
 Settings > USB > USB port) and the card reader for a while, switched
 at once, no restart; the host sees
 the old device leave and the new one arrive. `usb_logic.h` (pure): modes,

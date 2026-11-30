@@ -22,7 +22,7 @@ git -C lib/lionkey submodule update --init lib/tinycbor crypto/micro-ecc crypto/
 ```powershell
 idf.py set-target esp32s3   # once
 idf.py build                # X4 Pro
-idf.py -p COM6 flash
+idf.py -p COM7 flash
 idf.py -B build-sticky -DAUTH_BOARD=sticky build   # another board: its own directory
 ```
 
@@ -46,7 +46,7 @@ idf.py -B build-sticky -DAUTH_BOARD=sticky build   # another board: its own dire
   `seed.txt`; `fido.bin` / `vault.bin` on a board without a card slot), the
   SD card and NVS (bonds) are kept.
 - If the app does not start after flashing, run
-  `python -m esptool -p COM6 --before no-reset --after watchdog-reset chip-id`
+  `python -m esptool -p COM7 --before no-reset --after watchdog-reset chip-id`
   (esptool is in the IDF Python env: run it inside the profile).
 - Console silent, panics, checks after a flash: [testing-on-device.md](testing-on-device.md).
 - On a USB-locked X4 Pro ([hardware-locked.md](hardware-locked.md)) the
@@ -72,19 +72,19 @@ into the tag's GitHub release (created with generated notes if missing).
 Transfers are streamed in chunks, files are never loaded whole. `device.py` answers smart-mode cursor queries and switches the console to `term dumb` on connect.
 
 ```powershell
-python utils/spiffs.py -p COM6 ls
-python utils/spiffs.py -p COM6 info
-python utils/spiffs.py -p COM6 rm <remote>
-python utils/spiffs.py -p COM6 get <remote> [local]
-python utils/spiffs.py -p COM6 put <local> [remote]
-python utils/wallpaper.py -p COM6 put assets/*.png   # power-off wallpapers to the SD card
-python utils/wallpaper.py -p COM6 ls | rm <name.png>
-python utils/ble.py -p COM6 on | off | info | bonds | conns | disconnect
-python utils/ble.py -p COM6 pair [seconds]     # waits, prints the passkey
-python utils/ble.py -p COM6 pair [seconds] --bg | pair stop
-python utils/ble.py -p COM6 use <#|addr|any>
-python utils/ble.py -p COM6 unpair <#|addr|all>
-python utils/ble.py -p COM6 kb "text"          # or kb --stdin; quoting and splitting
+python utils/spiffs.py -p COM7 ls
+python utils/spiffs.py -p COM7 info
+python utils/spiffs.py -p COM7 rm <remote>
+python utils/spiffs.py -p COM7 get <remote> [local]
+python utils/spiffs.py -p COM7 put <local> [remote]
+python utils/wallpaper.py -p COM7 put assets/*.png   # power-off wallpapers to the SD card
+python utils/wallpaper.py -p COM7 ls | rm <name.png>
+python utils/ble.py -p COM7 on | off | info | bonds | conns | disconnect
+python utils/ble.py -p COM7 pair [seconds]     # waits, prints the passkey
+python utils/ble.py -p COM7 pair [seconds] --bg | pair stop
+python utils/ble.py -p COM7 use <#|addr|any>
+python utils/ble.py -p COM7 unpair <#|addr|all>
+python utils/ble.py -p COM7 kb "text"          # or kb --stdin; quoting and splitting
                                                 # into console lines is done for you
 python utils/screenshot.py -p COM7 [out.png]   # the e-ink screen as a PNG
 ```

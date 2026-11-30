@@ -14,7 +14,7 @@ board, Seeed reTerminal Sticky: [hardware-sticky.md](hardware-sticky.md).
 | Display | 4.3" e-ink, 800×480 B/W (4 grey levels on the UC8179: `epd::RefreshGrey`), 219 PPI |
 | Touch | GT911 capacitive + capacitive Home key |
 | Frontlight | dual warm/cool PWM |
-| Input | Left, Right, Power buttons + Home (touch) |
+| Input | Left, Right, Power buttons + Home (touch); Reset (top edge, right) |
 | Storage | microSD (SDMMC 1-bit) |
 | RTC | BM8563 (PCF8563-compatible) |
 | Battery | 1100 mAh, CW2017 fuel gauge, pogo-pin charging |

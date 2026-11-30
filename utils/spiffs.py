@@ -1,10 +1,10 @@
 """SPIFFS files on the device over the USB console.
 
-  python utils/spiffs.py -p COM6 ls
-  python utils/spiffs.py -p COM6 info
-  python utils/spiffs.py -p COM6 rm <remote>
-  python utils/spiffs.py -p COM6 get <remote> [local]
-  python utils/spiffs.py -p COM6 put <local> [remote]
+  python utils/spiffs.py -p COM7 ls
+  python utils/spiffs.py -p COM7 info
+  python utils/spiffs.py -p COM7 rm <remote>
+  python utils/spiffs.py -p COM7 get <remote> [local]
+  python utils/spiffs.py -p COM7 put <local> [remote]
 
 Transfers are streamed in chunks on both sides; whole files are never held
 in memory. `put` sends length and CRC32, and the device verifies them.
@@ -109,7 +109,7 @@ def cmd_put(dev: Device, args) -> int:
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__,
                                      formatter_class=argparse.RawDescriptionHelpFormatter)
-    parser.add_argument("-p", "--port", required=True, help="serial port, e.g. COM6")
+    parser.add_argument("-p", "--port", required=True, help="serial port, e.g. COM7")
     sub = parser.add_subparsers(dest="cmd", required=True)
     sub.add_parser("ls", help="list files")
     sub.add_parser("info", help="partition and usage")

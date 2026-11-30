@@ -116,7 +116,8 @@ So the decrypted store must sit in memory at stable addresses:
 
 ## Size and writes
 
-Target: ~500 FIDO2 credentials and ~500 password records.
+Target for later: ~500 FIDO2 credentials (now at most 128 per board, 125 on
+the X4 Pro and the Sticky) and ~500 password records (500 now).
 
 | | Typical | Worst |
 |---|---|---|
@@ -143,8 +144,11 @@ unlock and rewritten whole (sorted, if wanted: it is all in RAM) on a change.
   is the card controller's job.
 - Atomic replace as on SPIFFS: FAT cannot rename over a file either, so the
   same `.tmp`, remove, rename and the same recovery at boot.
-- Card removed: the stores stay in PSRAM; changes are refused (or kept as
-  unsaved until the card is back).
+- Card removed: the stores stay in PSRAM, a change fails to save. `vault.bin`:
+  the failed write reloads the file, the change is undone (a reload with no
+  card turns the store off). `fido.bin`: the RAM log changes before the save,
+  so the request returns an error but the change stays in RAM, unsaved; the
+  next successful write (card back) saves it, a restart loses it.
 
 Not pursued: changing one record in place. SPIFFS (`spiffs_nucleus.c`)
 copies on write per 256-byte page (251 data bytes) and rewrites the index

@@ -86,7 +86,7 @@ shows `svc chg not subscribed`; seen 2026-10-22 after adding DIS 0x2A25, HID
 CCCDs left on the old handles, keyboard not subscribed).
 
 1. Windows: Settings → Bluetooth & devices → ESP32 Auth → Remove device.
-2. `python utils/ble.py -p COM6 pair 90` (prints the passkey).
+2. `python utils/ble.py -p COM7 pair 90` (prints the passkey).
 3. Windows: Add device → Bluetooth → ESP32 Auth, type the passkey.
 4. Check that Windows re-read the table: the tail service has a devnode.
 

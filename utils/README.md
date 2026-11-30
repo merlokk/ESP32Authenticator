@@ -8,7 +8,7 @@ Host-side Python tools that drive the device over its serial console (USB Serial
 pip install -r utils/requirements.txt   # pyserial; cryptography for second_device.py
 ```
 
-All console tools (not `second_device.py`) take `-p <port>` (e.g. `COM6`) and exit with 1 when the device reports an error.
+All console tools (not `second_device.py`) take `-p <port>` (e.g. `COM7`) and exit with 1 when the device reports an error.
 
 | File | Purpose |
 |---|---|
@@ -24,13 +24,13 @@ All console tools (not `second_device.py`) take `-p <port>` (e.g. `COM6`) and ex
 ## console.py
 
 ```powershell
-python utils/console.py -p COM6 "wifi info" "web"       # several commands, in order
-python utils/console.py -p COM6 --wait 30 "wifi ping"   # longer silence allowed per command
-python utils/console.py -p COM6 --log [seconds]         # read only, default 10 s
-python utils/console.py -p COM6 devstatus               # everything at once
-python utils/console.py -p COM6 "fido2 list"            # credentials: #, id, site, user
-python utils/console.py -p COM6 "fido2 delete 905f88d7" # by id prefix (numbers shift)
-python utils/console.py -p COM6 "wifi static 1 192.168.1.50 255.255.255.0 192.168.1.1"
+python utils/console.py -p COM7 "wifi info" "web"       # several commands, in order
+python utils/console.py -p COM7 --wait 30 "wifi ping"   # longer silence allowed per command
+python utils/console.py -p COM7 --log [seconds]         # read only, default 10 s
+python utils/console.py -p COM7 devstatus               # everything at once
+python utils/console.py -p COM7 "fido2 list"            # credentials: #, id, site, user
+python utils/console.py -p COM7 "fido2 delete 905f88d7" # by id prefix (numbers shift)
+python utils/console.py -p COM7 "wifi static 1 192.168.1.50 255.255.255.0 192.168.1.1"
 ```
 
 The command list is in [build.md](../docs/build.md#cli) (`help` on the device).
@@ -48,11 +48,11 @@ The command list is in [build.md](../docs/build.md#cli) (`help` on the device).
 ## spiffs.py
 
 ```powershell
-python utils/spiffs.py -p COM6 ls
-python utils/spiffs.py -p COM6 info
-python utils/spiffs.py -p COM6 get <remote> [local]
-python utils/spiffs.py -p COM6 put <local> [remote]
-python utils/spiffs.py -p COM6 rm <remote>
+python utils/spiffs.py -p COM7 ls
+python utils/spiffs.py -p COM7 info
+python utils/spiffs.py -p COM7 get <remote> [local]
+python utils/spiffs.py -p COM7 put <local> [remote]
+python utils/spiffs.py -p COM7 rm <remote>
 ```
 
 - `get`: `spiffs catbase64`, decoded line by line.
@@ -62,9 +62,9 @@ python utils/spiffs.py -p COM6 rm <remote>
 ## wallpaper.py
 
 ```powershell
-python utils/wallpaper.py -p COM6 put assets/*.png   # globs expanded here (cmd.exe does not)
-python utils/wallpaper.py -p COM6 ls
-python utils/wallpaper.py -p COM6 rm <name.png>
+python utils/wallpaper.py -p COM7 put assets/*.png   # globs expanded here (cmd.exe does not)
+python utils/wallpaper.py -p COM7 ls
+python utils/wallpaper.py -p COM7 rm <name.png>
 ```
 
 - `put`: `sd put <name> <length> <crc32>`, the same base64 stream as `spiffs.py put` (~100 KB/s). Plain `*.png` names without spaces; the device turns them to 1 bit itself.
@@ -72,13 +72,13 @@ python utils/wallpaper.py -p COM6 rm <name.png>
 ## ble.py
 
 ```powershell
-python utils/ble.py -p COM6                  # device usage, then info
-python utils/ble.py -p COM6 on | off | info | bonds | conns | disconnect
-python utils/ble.py -p COM6 pair [seconds] [--bg] | pair stop
-python utils/ble.py -p COM6 use <#|addr|any>
-python utils/ble.py -p COM6 unpair <#|addr|all>
-python utils/ble.py -p COM6 kb "text"
-python utils/ble.py -p COM6 kb --stdin < file.txt
+python utils/ble.py -p COM7                  # device usage, then info
+python utils/ble.py -p COM7 on | off | info | bonds | conns | disconnect
+python utils/ble.py -p COM7 pair [seconds] [--bg] | pair stop
+python utils/ble.py -p COM7 use <#|addr|any>
+python utils/ble.py -p COM7 unpair <#|addr|all>
+python utils/ble.py -p COM7 kb "text"
+python utils/ble.py -p COM7 kb --stdin < file.txt
 ```
 
 - `pair`: opens the pairing window and waits; prints `passkey nnnnnn` (enter it on the host) and `paired with <addr>`.

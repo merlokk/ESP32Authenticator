@@ -1,8 +1,8 @@
 """Any console command, or the raw log of the device.
 
-  python utils/console.py -p COM6 "wifi info" "web"     run commands in order
-  python utils/console.py -p COM6 --wait 10 "wifi ping"  wait longer for output
-  python utils/console.py -p COM6 --log [seconds]       only read the port (default 10 s)
+  python utils/console.py -p COM7 "wifi info" "web"     run commands in order
+  python utils/console.py -p COM7 --wait 10 "wifi ping"  wait longer for output
+  python utils/console.py -p COM7 --log [seconds]       only read the port (default 10 s)
 
 `--log` never writes: use it when commands time out (a hung or boot-looping
 app does not read its console). It prints the boot log and any panic
@@ -43,7 +43,7 @@ def read_log(port: str, seconds: float) -> int:
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__,
                                      formatter_class=argparse.RawDescriptionHelpFormatter)
-    parser.add_argument("-p", "--port", required=True, help="serial port, e.g. COM6")
+    parser.add_argument("-p", "--port", required=True, help="serial port, e.g. COM7")
     parser.add_argument("--wait", type=float, default=10.0,
                         help="seconds of silence before a command counts as stuck")
     parser.add_argument("--log", nargs="?", type=float, const=10.0, metavar="SECONDS",
