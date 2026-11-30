@@ -46,7 +46,7 @@ Reference ESP-IDF + LVGL project: `../../ai-remote/approver-esp32` ([GitHub](htt
 | `lib/` | third-party git submodules (`lionkey`: our fork, see FIDO2) |
 | `bootloader_components/` | 2nd stage bootloader hooks: `power_latch` sets the Sticky's power latch ~25 ms after Power (`CONFIG_AUTH_BOOT_POWER_LATCH`, its `Kconfig.projbuild`; on in `sdkconfig.defaults.sticky`, the pins checked against the board class); the app would take ~1.5 s (image check, PSRAM test) and a short press would not start it. Only `idf.py flash` writes the bootloader, not OTA |
 | `host_test/` | host tests (Unity, MSVC), no board: see Tests |
-| `utils/` | host-side Python tools over the USB console (`device.py`: console session; `console.py`: any command, the raw log; `spiffs.py`: ls/info/rm/get/put; `wallpaper.py`: wallpapers on the card; `firmware.py`: `/sdcard/firmware.bin`, `ota sd`; `ble.py`: ble commands, `kb` text quoting; `screenshot.py`: the screen as a PNG), see [utils/README.md](../utils/README.md) |
+| `utils/` | host-side Python tools over the USB console (`device.py`: console session; `console.py`: any command, the raw log; `spiffs.py`: ls/info/rm/get/put; `wallpaper.py`: wallpapers on the card; `firmware.py`: `/sdcard/firmware.bin`, `ota sd`; `ble.py`: ble commands, `kb` text quoting; `screenshot.py`: the screen as a PNG; `second_device.py`: a second device on the server, for testing the sync), see [utils/README.md](../utils/README.md) |
 | `devices/` | hardware drivers, one component per device (`hardware`: SoC info, eFuse, USB host connected; `usb`: the USB port, see USB; `spiffs_fs`: SPIFFS on `spiffs` at `/spiffs`, never formatted, it holds stock data on the X4 Pro; `ble`, `ble_kb`, `ble_fido`: see BLE; `wifi`: the radio (`wifi::Radio`), no decisions, stores nothing; `buttons`: GPIO buttons, polled, debounced 25 ms (`button_logic.h`, pure: debounce, short/long press from approver-esp32; single/double/... press: `MultiPress`, 400 ms gap; `key_events.h`, pure: one `KeyTracker` per button: pressed / released edges, long at 600 ms (fired while held), click xN 400 ms after the last release, a press is long or a click, never both; a finger down at boot is no press), pins from the board; `keypad`: the one owner of the board's buttons, a task polling every 10 ms, events in a queue (16, full: dropped and counted) for the UI, listeners called from the task (bindings), `Pressed()` / `HeldMs()` for the rest (FIDO2 presence), console `keys`; `rng`: the hardware RNG (`rng::Fill`, `rng::Hex`; `rng_logic.h`, pure: bytes as hex), true random while BLE or Wi-Fi is on, console `rng`; `crypto`: random bytes from `rng`, SHA-256, AES-256-CBC, AES-256-GCM, HMAC-SHA1 via PSA, HOTP/TOTP (`otp.h`, pure: counter, truncation); `clock`: `rtc::Clock`, see Time; `led`: one WS2812 from UART1, see Boards; `i2c_bus`: the board's I2C bus, leased (from approver-esp32), see Boards; `battery`: CW2017 fuel gauge and charger STAT, see Boards; `sd_card`: microSD over SDMMC, FAT at `/sdcard`, see Boards; `frontlight`: cool and warm LED strings on LEDC, see Boards; `buzzer`: the Sticky's transducer, a square wave on LEDC, sounds in their own task (`buzzer_logic.h`, pure: the sounds' tones), two beeps when FIDO2 waits for a press, console `buzzer`; `touch`: the GT911 on the leased I2C bus (`gt911_logic.h`, pure), polled by the keypad task, see Boards; `epd`: the e-ink panel (SSD1677 / UC8179 / UC8279 / SSD2677, detected), see Boards; `boards`: board classes, see Boards). `devices/config.h`: the board the firmware is built for |
 
 ## Config
@@ -125,7 +125,7 @@ empty, `prefix` (3-letter starts), `capitalize`, `digit`, `symbol`.
 
 `wifi.active` / `ble.active` start the radio at boot. `ble.name`: the
 advertised and GAP name, 1..29 bytes of UTF-8 (the scan response); empty:
-the board's (`ble_name`: `ESP32 Auth`, X4 Pro `ESP32 Auth X4Pro`), put into
+the board's (`ble_name`: `ESP32 Auth`, X4 Pro `ESP32 Auth X4Pro`, Sticky `ESP32 Auth Sticky`), put into
 the config at boot so a save keeps it. Applied at once (`ble name`, the
 site); a paired host may show the old name until it reconnects. `wifi.mode`
 `client` / `ap` / `apsta`; `hostname` 1..32 of `A-Z a-z 0-9 -`, no `-` at
@@ -164,7 +164,9 @@ init decision), `pin_policy`, `totp` (truncation against the RFC 4226 HMAC
 values; the HMAC itself is checked on the board by `totp test`),
 `storefile`, `vault` (records, seed phrase, PIN guard; the real `vault.cpp`
 with fakes), `ota` (image check), `usb`, `passgen` (the word lists, uniform
-draws, a password's parts, its bits); pure headers, plus the few sources
+draws, a password's parts, its bits), `buzzer` (sounds), `rng` (hex),
+`server` (server_logic), `sync` (sync_logic), `firmware` (firmware_logic),
+`nvs_show`; pure headers, plus the few sources
 that run with fakes.
 
 ```powershell
@@ -197,7 +199,7 @@ valid id) is a `static_assert` and a host test.
 |---|---|
 | `DevBoard` (`dev_board.h`) | bare ESP32-S3 dev board (YD-ESP32-S3 type): BOOT = Left on GPIO0, WS2812 on GPIO48, no RTC |
 | `X4Pro` (`x4_pro.h`) | XTEINK X4 Pro, pins from [hardware.md](hardware.md) |
-| `Sticky` (`sticky.h`) | Seeed reTerminal Sticky: Up = Left, Down = Right; builds, drivers missing: BQ27220, SD over SPI, SSD2677 ([hardware-sticky.md](hardware-sticky.md#porting)) |
+| `Sticky` (`sticky.h`) | Seeed reTerminal Sticky: Up = Left, Down = Right; builds, driver missing: SD over SPI ([hardware-sticky.md](hardware-sticky.md#porting)) |
 
 `board_devices.h` carries it out: `boards::Init()` (the power latch, LED,
 peripheral rail high, the charger on, the I2C buses, the clock: BM8563 /
@@ -460,8 +462,9 @@ bit in the old plane, the high bit in the new one, one refresh (1.6 s on our
 unit). The next B/W refresh re-inits, drives every pixel once (old = the frame
 inverted, fast) and then runs full (2.6 s together): no grey shows through. No folder or no PNG: the screen stays as it was. Console
 `ui wallpaper` draws one without sleeping; `sd put` / `sd rm`
-(`utils/wallpaper.py`) write only plain `*.png` names into the folder: the
-rest of the card stays read-only to the console.
+(`utils/wallpaper.py`) write only plain `*.png` names into the folder and `firmware.bin` in the
+root (`ota sd`, `utils/firmware.py`): the rest of the card stays read-only to
+the console.
 
 ## USB
 
@@ -659,8 +662,8 @@ our fork [merlokk/lionkey](https://github.com/merlokk/lionkey), branch
   No file at all with a version kept (deleted, SPIFFS formatted) is refused
   too (an old copy would otherwise follow an empty one); `fido2 reset`
   starts an empty store above the kept version. A save is .tmp, remove, rename: at boot a .tmp with no
-  file is taken, a .tmp next to the file dropped. `Newer()` holds the sync rule. Max credentials: the board's
-  `fido_max_credentials` (dev board 20 on SPIFFS, X4 Pro 125 on the SD card;
+  file is taken, a .tmp next to the file dropped. The sync rule: `sync_logic.h` (see Server). Max credentials: the board's
+  `fido_max_credentials` (dev board 20 on SPIFFS, X4 Pro and Sticky 125 on the SD card;
   1..128: LionKey lists at most 128 per site and 128 sites); lionkey stores
   non-discoverable ones too, one more gets KEY_STORE_FULL. The RAM log
   (`FIDO_CTAP_STORE_BYTES`: 1 KB per credential + 2 KB, 22 KB for 20) and the
@@ -673,14 +676,14 @@ our fork [merlokk/lionkey](https://github.com/merlokk/lionkey), branch
   shown by `fido2 list`. A file larger than the log (limit lowered)
   is not loaded or touched: FIDO2 stays off.
   The signature counter is in NVS (`fido/sign_count`), kept by reset.
-- User presence: a fresh press of Left (GPIO0, BOOT on the dev board) or
+- User presence: a fresh press of Left (GPIO0, BOOT on the dev board; Up on the Sticky) or
   Home clicked once (debounced by the keypad task; `buttons::ClickAnswer`,
   400 ms after the release, counted only within the wait) within 30 s; a
   fresh Right press or Home clicked twice refuses (OPERATION_DENIED); KEEPALIVE every 300 ms; CANCEL aborts the wait.
 - Reset (authenticatorReset): the dev board (no display) only within 10 s
   after the core starts (boot or PIN unlock; lionkey; the window restarts
-  after a successful reset), the X4 Pro any time (the screen says a reset is
-  asked); then a 5 s hold of Left or Home (Right refuses; CTAP 2.3 longTouchForReset, getInfo 0x18 = true; a hold
+  after a successful reset), boards with a display (X4 Pro, Sticky) any time (the screen says a
+  reset is asked); then a 5 s hold of Left or Home (Right refuses; CTAP 2.3 longTouchForReset, getInfo 0x18 = true; a hold
   released early is not a refusal, the next press starts over; 30 s, CANCEL as
   above). The window is the board's `fido_reset_window_s` (0 = any time).
 - U2F (CTAP1) over BLE and USB HID (CTAPHID_MSG): register / authenticate
@@ -706,8 +709,8 @@ our fork [merlokk/lionkey](https://github.com/merlokk/lionkey), branch
 - Console (`fido2 info|list|delete|reset`): `fido_ctap_info/list/delete/reset`.
   A mutex serialises them with CTAP requests (a request holds it for its whole
   run, button wait included; the console waits 1 s, then "busy"). The console
-  reset is authenticatorReset without the window / button rule. A delete only
-  flags the item: the file shrinks at the next boot (compaction).
+  reset is authenticatorReset without the window / button rule. A delete flags
+  the item in RAM; the file written right after holds only live items.
 - An SD store for hundreds of keys: [storage-encryption.md](storage-encryption.md).
 - Tests: `tests/fido2` over BLE and USB HID (results:
   [testing-on-device.md](testing-on-device.md#fido2-suite-testsfido2), USB above).
@@ -782,7 +785,7 @@ SPIFFS).
   in) or `pass reset confirm <pin>` (a new key from that PIN: `fido.bin`
   then needs `fido2 reset`) writes an empty store over it.
 - PSRAM: ~1.2 KB per record of the board's `max_records` (dev board 50, X4
-  Pro 500): the records, the plaintext and the file body buffers.
+  Pro and Sticky 500): the records, the plaintext and the file body buffers.
 - Console `pass`; passwords are never printed (list shows "set"), only typed
   in (they stay in the up-arrow history).
 

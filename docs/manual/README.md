@@ -57,8 +57,8 @@ At the top of every screen.
   access point), **Bluetooth** (`...` no host connected, `pair` the pairing
   window is open), **SD card**, the **sync** with the server (the two
   arrows alone: in sync; with an up arrow: changes to send or to take; `!`:
-  waits for you, see *Sync* below; `off`: not registered). Something that is
-  off is not shown.
+  waits for you, see *Sync* below; `off`: not registered), a **download arrow** (a newer firmware on
+  the server, see *Server* below). Something that is off is not shown.
 - Right: the time (once the clock is set), the battery with its charge
   (a lightning bolt: charging).
 - The second line (on the password list only) says what a tap in each
@@ -188,6 +188,10 @@ the PIN nor the phrase.
 - **Register**: open a registration window on the server's site first, then
   type your e-mail. A new key and TOTP secret replace the old ones.
 - **Sync**: the state of the copies, below. **Configure**: how often.
+- **Firmware**: the firmware the server offers, newest first (*running*,
+  *new*, *offered*); **Check the server** looks again. Tap one to install it
+  (hold 4 s): downloaded, checked, then the device restarts into it; if it
+  does not start, the running one comes back.
 
 <br clear="right">
 

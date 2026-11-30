@@ -1,8 +1,8 @@
 # Store file format
 
 `vault.bin` (passwords) and `fido.bin` (FIDO2 / U2F): a plain header, then
-the encrypted payload. In `/sdcard/.authenticator` on the X4 Pro, else
-`/spiffs`. Why this design: [storage-encryption.md](storage-encryption.md).
+the encrypted payload. In `/sdcard/.authenticator` on a board with a card slot
+(X4 Pro, Sticky; no card mounted: no stores), else `/spiffs`. Why this design: [storage-encryption.md](storage-encryption.md).
 Code: `components/storefile` (header, I/O), `components/vault` (key, records),
 `components/fido_ctap/ctap_file_storage.c` (fido.bin). The device's own
 files on SPIFFS, plain (never synced): [seed.txt](#seedtxt),
@@ -92,6 +92,7 @@ key (4) | size (4) | is_deleted (4) | padding (4) | data (size, padded to 4)
 | 6 | U2F attestation key and certificate |
 | 7 | persistent pinUvAuthTokens |
 | 8 | encIdentifier device id |
+| 0x100 | ours, ignored by LionKey: a credential's origin (ID 32, transport / address type / address 8, created 8, base MAC 6, reserved 2; 56 B, 40 B in older files), made and deleted with it (`ctap_file_storage.h`) |
 
 The file holds only the live items: each write seals a compacted copy of the
 RAM log, so a deleted credential never reaches the file or the sync server,
@@ -112,8 +113,10 @@ keeps item offsets.
   the marker removed. At boot with the marker, the `.new` files are promoted;
   without it they are dropped (the old key stands).
 - Sync: the server keeps the files as they are (it never has the key);
-  copies are compared by `modified`, then `version`; `store id` and
-  `seed id` tell which store and phrase a copy belongs to.
+  each copy is known by `store id`, `version` and `nonce` and compared with
+  the copy both sides had at the last sync (NVS `srvsync`): only one side
+  changed, it goes to the other; both changed, a conflict resolved by hand
+  (`sync_logic.h`). `seed id` tells which phrase a copy belongs to.
 
 ## seed.txt
 

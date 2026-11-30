@@ -3,8 +3,8 @@
 Hardware authenticator firmware for the **XTEINK X4 Pro Pocket eReader** (ESP32-S3, ESP-IDF).
 
 Second board: **Seeed reTerminal Sticky**. Its firmware is built and released
-(`esp32-authenticator-sticky-<tag>.bin`) but **not finished yet**: no fuel
-gauge, SD card (so no stores) or SSD2677 panel drivers, not tried on a unit
+(`esp32-authenticator-sticky-<tag>.bin`) and runs on our unit,
+but **not finished yet**: no microSD driver (so no stores)
 ([docs/hardware-sticky.md](docs/hardware-sticky.md#porting)).
 
 - Encrypted storage of credentials: site / login / password / TOTP / FIDO2.

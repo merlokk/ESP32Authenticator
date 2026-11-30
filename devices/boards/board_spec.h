@@ -37,7 +37,7 @@ enum class LedType : uint8_t {
 enum class BatteryType : uint8_t {
     kNone,
     kCw2017,   // fuel gauge, I2C 0x63 (X4 Pro)
-    kBq27220,  // fuel gauge, I2C 0x55 (Sticky; no driver yet)
+    kBq27220,  // fuel gauge, I2C 0x55 (Sticky)
 };
 
 enum class SdBus : uint8_t {

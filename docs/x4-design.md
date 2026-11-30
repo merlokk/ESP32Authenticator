@@ -4,7 +4,7 @@ Target design for the XTEINK X4 Pro (e-ink 480x800 portrait, 1-bit, GT911
 touch, Left / Right / Power buttons, frontlight, microSD). Status per function:
 [architecture.md](architecture.md#functionality).
 The reTerminal Sticky (in progress) has the same 800x480 grid on 3.97", Up / Down /
-OK buttons, no Home key or frontlight, FIDO2 over BLE only:
+Power buttons, no Home key or frontlight, FIDO2 over BLE only:
 [hardware-sticky.md](hardware-sticky.md#porting).
 
 ## Functions
@@ -60,7 +60,8 @@ Portrait, 480x800. The panel scans landscape (hardware.md): `ui_logic.h` turns t
   Display, Power, then on a second page (Left / Right or the bar ‹ 1 / 2 ›)
   Date & time, About. A page lists "label  value" lines (looked at every
   2 s) and may have one button: Power off, Lock now, Sync the time now,
-  Restart, Reset FIDO2, Register; its
+  Restart, Reset FIDO2, Register, Send the status now, Sync now, Check the
+  server; its
   arrow goes back to Settings. Wi-Fi is a window of its own: a switch, the
   state, Mode and access point (the mode: client / access point / both; the
   access point's name, password, channel, after how many rounds it opens
@@ -107,8 +108,9 @@ Portrait, 480x800. The panel scans landscape (hardware.md): `ui_logic.h` turns t
   (`/sdcard/firmware.bin`: its version, or another firmware's project; a
   held Yes installs it, no Wi-Fi or console needed), Restart (asked first:
   the PIN after it). Server: registered or not, connected (checked every
-  minute while shown), the last sync, the TOTP code for the server, the
-  host, the e-mail, the last outcome; Register (asked first: a new key and
+  minute while shown), the clock against the server's, signed in, when the
+  status was last sent, the host, the TOTP code for the server, the e-mail,
+  the last outcome; rows Configure, Sync (the last sync), Firmware; Register (asked first: a new key and
   TOTP secret, then the e-mail on the keyboard). Wi-Fi > Web site: running or why not, the address and its QR code,
   Runs (off / on / on the device's access point), Changes from the site
   (web.write), Login (set on the keyboard, the user then the password; or

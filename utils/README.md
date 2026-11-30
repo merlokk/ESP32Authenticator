@@ -1,14 +1,14 @@
 # utils
 
-Host-side Python tools that drive the device over its USB console (USB Serial/JTAG).
+Host-side Python tools that drive the device over its serial console (USB Serial/JTAG, the TinyUSB serial port, or the Sticky's UART0).
 
 ## Setup
 
 ```powershell
-pip install -r utils/requirements.txt   # pyserial
+pip install -r utils/requirements.txt   # pyserial; cryptography for second_device.py
 ```
 
-All tools take `-p <port>` (e.g. `COM6`) and exit with 1 when the device reports an error.
+All console tools (not `second_device.py`) take `-p <port>` (e.g. `COM6`) and exit with 1 when the device reports an error.
 
 | File | Purpose |
 |---|---|
@@ -41,7 +41,7 @@ The command list is in [build.md](../docs/build.md#cli) (`help` on the device).
 - Several deletes: use ids, not `#` (the list renumbers after each one).
 - `--log`: when commands time out ("the device does not read its console"),
   read the boot log and panic backtrace; decode the addresses with
-  `xtensa-esp32s3-elf-addr2line` (see [build.md](../docs/build.md)).
+  `xtensa-esp32s3-elf-addr2line` (see [testing-on-device.md](../docs/testing-on-device.md#console)).
 - Secrets typed as arguments (`wifi set <ssid> <password>`) stay in the shell
   history; type them yourself.
 

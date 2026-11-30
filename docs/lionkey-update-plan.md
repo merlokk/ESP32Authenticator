@@ -212,7 +212,7 @@ Our `devices/buttons` is a raw level read. Port from
   registration signature verified by python-fido2, not the certificate's
   self-signature):
   with test_info + test_config 22 passed, 1 skipped (2026-10-15).
-- Later: U2F over USB HID too (CTAPHID_MSG in `devices/usb/usb_fido.cpp`,
+- U2F over USB HID too: done (CTAPHID_MSG in `devices/usb/usb_fido.cpp`,
   `usb.mode` serial+fido).
 
 ## 8. hmac-secret-mc (2.2) (done)
@@ -356,8 +356,8 @@ Every claim above checked against the code and the tests; the gaps got tests
 - Not automated: firmware glue (long touch loop, LED, debounced presence,
   pin_policy / `pin.complexity` wiring into the core), console and web output,
   the weak default hooks (the test platform replaces them), keepalive during
-  U2F presence; `Button::HeldFor`, `StableMs`, `PressLength`, `MultiPress`
-  have no caller.
+  U2F presence; `Button::HeldFor`, `StableMs` have no caller
+  (`PressLength`, `MultiPress`: the keypad's `KeyEvents`).
 - Firmware with the fix flashed: webauthn.io (Chrome, Windows 11, BLE) works.
 
 ## Order

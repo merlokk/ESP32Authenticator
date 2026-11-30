@@ -77,11 +77,11 @@ on this device again.
   the GCM associated data. A random nonce per write: never reused with the
   same key.
 - Rollback to an older valid file is not detected by GCM: the header's
-  version is checked against the highest one kept in NVS (both stores). Sync: by version, a conflict resolved by hand (architecture.md: Server).
+  version is checked against the highest one kept in NVS (both stores). Sync: by store id, version and nonce against the copy last synced, a conflict resolved by hand (architecture.md: Server).
 
 ## Speed
 
-- Decrypt once at boot into RAM; LionKey keeps working on the RAM copy, CTAP
+- Decrypt once at PIN unlock into PSRAM; LionKey keeps working on the RAM copy, CTAP
   requests are unaffected. The RAM copy is plaintext (unavoidable).
 - Written only on register / delete / PIN change (the signature counter is in
   NVS: assertions write nothing).
@@ -97,7 +97,7 @@ So the decrypted store must sit in memory at stable addresses:
 
 - **Store in PSRAM** (8 MB on the dev board and the X4 Pro; done): the RAM
   log is sized from the board's `fido_max_credentials` (1 KB each + 2 KB),
-  e.g. 512 KB for ~500 credentials on SD. Linear scans over a few hundred KB
+  e.g. 127 KB for 125 credentials on SD (X4 Pro, Sticky; at most 128). Linear scans over a few hundred KB
   of PSRAM per request: well under a ms. The natural fit with encryption.
 - **Reading items from flash on demand** does not fit: SPIFFS and SD cannot be
   mapped, so every item would need a decrypted cache pinned for as long as
@@ -107,8 +107,8 @@ So the decrypted store must sit in memory at stable addresses:
   possible for SD.
 - **Writes on SD** (decided): the whole file per change, see "Size and
   writes".
-- **Which store**: one LionKey instance has one storage. Simplest: pick at boot
-  (SD present: the SD file, else SPIFFS). Both at once needs a composite backend
+- **Which store**: one LionKey instance has one storage. Done: by board (a card
+  slot: the SD file, no card mounted: no stores; else SPIFFS). Both at once needs a composite backend
   that tags handles with their store.
 - LionKey limits at scale: `max_credentials` is ours (count check in
   `ctap_file_storage.c`); credential management enumerates up to 128 RPs and

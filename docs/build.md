@@ -49,8 +49,8 @@ idf.py -B build-sticky -DAUTH_BOARD=sticky build   # another board: its own dire
   `python -m esptool -p COM6 --before no-reset --after watchdog-reset chip-id`
   (esptool is in the IDF Python env: run it inside the profile).
 - Console silent, panics, checks after a flash: [testing-on-device.md](testing-on-device.md).
-- On the X4 Pro the first app `.bin` is flashed through the CrossPoint
-  unlocker-tool (see [architecture.md](architecture.md#flash-layout)); then
+- On a USB-locked X4 Pro ([hardware-locked.md](hardware-locked.md)) the
+  first app `.bin` is flashed through the CrossPoint unlocker-tool (see [architecture.md](architecture.md#flash-layout)); then
   our own OTA (the site, `ota sd`).
 
 ## Version
@@ -68,7 +68,7 @@ into the tag's GitHub release (created with generated notes if missing).
 
 ## Utils
 
-`utils/` (Python 3, `pip install -r utils/requirements.txt`): console helpers (`console.py`: any command or the raw log; `spiffs.py`; `wallpaper.py`; `firmware.py`; `ble.py`; `screenshot.py`), see [utils/README.md](../utils/README.md).
+`utils/` (Python 3, `pip install -r utils/requirements.txt`): console helpers (`console.py`: any command or the raw log; `spiffs.py`; `wallpaper.py`; `firmware.py`; `ble.py`; `screenshot.py`; `second_device.py`: a second device on the server), see [utils/README.md](../utils/README.md).
 Transfers are streamed in chunks, files are never loaded whole. `device.py` answers smart-mode cursor queries and switches the console to `term dumb` on connect.
 
 ```powershell
@@ -190,14 +190,14 @@ after `usb mode jtag`, or hold BOOT).
 | `ota [info]` / `ota sd [force] [confirm]` | firmware update: running slot, version, OTA state (on trial: seconds to its confirmation), next slot, the last job, the image refused at boot, `/sdcard/firmware.bin` and the check of its head / that check / write it into the next slot (a task; `ota` shows the progress) and restart; `force`: another firmware (CrossPoint) too |
 | `sd [info]` / `sd mount` / `sd ls [dir]` / `sd put <name.png> <length> <crc32>` / `sd rm <name.png>` | microSD: card (CID name), size, bus clock, mount point, FAT free of total, or why not mounted / mount again as at boot, then `sd info` / a directory: type, size, local modification time, name (no `..`) / a wallpaper into `/sdcard/wallpapers` (one base64 line, as `spiffs write`; `utils/wallpaper.py`) / deletes one. `firmware.bin` instead of a PNG name: `/sdcard/firmware.bin` for `ota sd` (`utils/firmware.py`). Read-only but these |
 | `light [info]` / `light <1..100> [warmth]` / `light warmth <0..100>` / `light on\|off` | the frontlight: on/off, level, PWM duty per string / set the level (warmth 0 cool .. 100 warm, saved to `frontlight`) and light it / now only, not saved. Off at boot; Power x2 toggles. Fades 250 ms |
-| `epd [info]` / `epd test [orient\|corners\|edges\|checker\|black\|white\|grey] [full\|fast]` / `epd sleep` | the e-ink panel: controller, both probe passes (FLG, VER), the stock screenType, refreshes and the last duration (full, fast or grey) / draw a test frame (orient: which way is up; corners, edges: what the bezel hides; grey: four bands black to white, UC8179 only) / deep sleep, the picture stays |
+| `epd [info]` / `epd test [orient\|corners\|edges\|checker\|black\|white\|grey] [full\|fast]` / `epd sleep` | the e-ink panel: controller, both probe passes (FLG, VER), the stock screenType, refreshes and the last duration (full, fast or grey) / draw a test frame (orient: which way is up; corners, edges: what the bezel hides; grey: four bands black to white, UC8179 / SSD2677 only) / deep sleep, the picture stays |
 | `touch [info]` / `touch watch [s]` | the GT911: address, product, firmware, panel size, vendor, config head (version, output size, contacts, INT mode), frames and read errors, Home / each new frame that differs from the last for 1..120 s (repeats only counted: printing ~100 frames a second jammed the USB console until a replug): status, contacts raw and decoded (id, x, y, size) |
 | `ui [info]` / `ui wallpaper [grey\|bw\|card] [<n>]` / `ui show\|key\|click\|swipe\|screenshot ...` / `ui demo prompt\|fido [n]` / `ui demo off` | LVGL display: size, refreshes, the last one, the turn time, the ui task's free stack, touch (up/down, last point, presses) / draw a power-off wallpaper now, a random one or number `n` as `sd ls wallpapers` lists them (prints how many there are and which it took; as `display.wallpaper`, or as given; `card`: the built-in one, the name and version), staying on / drive and read the screen: [testing-on-device.md](testing-on-device.md#screen) |
 | `off [lock] [wake <s>]` | power-off: a wallpaper, deep sleep; Power wakes (a reboot). Also Power held, idle (`power.idleMinutes`); the vault key kept for `power.keepPinHours`, `lock` (also Power x3): not; `wake`: a timer wakes it too (tests) |
 | `buzzer [info]` / `buzzer play click\|attention\|ok\|error` / `buzzer beep [hz] [ms]` | the buzzer (Sticky): GPIO, plays counted / a sound (`attention`: what FIDO2 plays when it waits for a press) / one tone, 100..10000 Hz (2400), 1..2000 ms (200) |
 | `keys [info]` / `keys watch [s]` | the buttons: GPIO, raw and debounced level, held time, queue / events from now on for 1..120 s (default 10): pressed, released, long, click xN |
-| `battery [info]` | gauge (CW2017 at 0x63, profile, last init action), voltage (mV), level (%), charging (STAT pin) |
-| `battery regs` / `battery init` | gauge registers 0x00..0x0F and the resident profile, raw / check the profile again (loads it if it differs), reset the gauge |
+| `battery [info]` | gauge (CW2017 at 0x63: profile, last init action; BQ27220: firmware, sense resistor, its readings), voltage (mV), level (%), charging (STAT pin), USB power where the board has it |
+| `battery regs` / `battery init` | CW2017: registers 0x00..0x0F and the resident profile, raw; BQ27220: a register snapshot and security / check the profile again (loads it if it differs), reset the gauge |
 | `board` | the board built for (`devices/config.h`): clock, display, touch, LED, battery, SD, frontlight, button and device pins |
 | `led [info]` / `led <colour> [effect] [seconds]` | the board's WS2812: pin, UART, what it shows, ceilings, writes, task stack / show a colour (off white red green blue amber yellow cyan magenta) and effect (solid beacon slow blink fast breathe) for 1..600 s (default 5), then back |
 | `led brightness [<n> [idle]]` | show / set the brightness ceilings in percent, normal and idle (saved) |

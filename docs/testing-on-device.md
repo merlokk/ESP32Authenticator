@@ -73,7 +73,7 @@ a device with real secrets; turn both off after a run.
 | Command | Checks |
 |---|---|
 | `totp test` | RFC 6238 SHA-1 vectors through `crypto::Totp` (the HMAC; host tests cover the rest) |
-| `epd test [orient\|corners\|edges\|checker\|black\|white\|grey] [full\|fast]` | the panel: which way is up, what the bezel hides, grey levels (UC8179) |
+| `epd test [orient\|corners\|edges\|checker\|black\|white\|grey] [full\|fast]` | the panel: which way is up, what the bezel hides, grey levels (UC8179, SSD2677) |
 | `touch watch [s]` / `keys watch [s]` | raw GT911 frames / button events (pressed, released, long, click xN) |
 | `led <colour> [effect] [s]`, `light <1..100>` | LED, frontlight |
 | `battery`, `battery regs` | gauge, charger |

@@ -4,7 +4,7 @@ Second target board: a 3.97" e-ink ESP32-S3 terminal with touch, three
 buttons, sensors and magnets. The board class exists (`devices/boards/sticky.h`,
 `BoardId::kSticky` builds); what is still missing is under [Porting](#porting). From the schematic (Rev 01,
 2026-06-05), Seeed's docs and its ESP-IDF example (see [Sources](#sources));
-nothing here is measured on a unit yet.
+checked on our unit since 2026-11-29 where it says so.
 
 ## Specs
 
@@ -126,7 +126,7 @@ Tried on our unit, on USB and on the battery: Power starts it every time.
 
 ## Porting
 
-Done (`sticky.h`, not yet tried on a unit): the board class (Up = Left,
+Done (`sticky.h`): the board class (Up = Left,
 Down = Right, Power; no Home key, frontlight or WS2812; `id` `sticky` for the
 server); the latch set first in `boards::Init()`, the charger enabled
 (GPIO39 low); the sensors bus as `I2c()`, the GT911 on its own (`TouchI2c()`)
