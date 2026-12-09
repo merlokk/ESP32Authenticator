@@ -152,8 +152,9 @@ needed:
   transactions), never across BUSY; mounted after `epd::Init` (its probe
   bit-bangs SCK / MOSI). Power cycle before an attempt: only CS and MISO
   driven low. Card detect (GPIO11) read before mounting: no card, no attempts
-  (tried: `sd` says `no card`).
-  Not yet: a card pulled out or put in after boot (`sd mount` again).
+  (tried: `sd` says `no card`), then polled every 100 ms by `sd_watch`
+  (500 ms steady): pulled out, `vault::Lock` then unmount; put in, mounted
+  (the PIN loads the stores). Tried both ways on our unit.
   Tried on our unit (3.8 GB SDHC): a 700 KB upload intact while the panel
   refreshed. Console uploads (`sd put`, `spiffs write`) read UART0 here.
 - USB: console over UART0 / CH343P only. No USB FIDO2/U2F HID, no TinyUSB

@@ -46,6 +46,35 @@ constexpr bool Retry(int i, Outcome o, int no_answer_in_a_row) {
     return o != Outcome::kNoAnswer || no_answer_in_a_row < 2;
 }
 
+// The card-detect line (Sticky), polled: a card in or out counts once the
+// line has read the other way kDetectStableSamples times in a row (contacts
+// bounce while a card slides in).
+inline constexpr uint32_t kDetectPollMs = 100;
+inline constexpr int kDetectStableSamples = 5;
+
+class DetectFilter {
+public:
+    constexpr explicit DetectFilter(bool in) : in_(in) {}
+    // True when the debounced state changes (In() is the new one).
+    constexpr bool Sample(bool in) {
+        if (in == in_) {
+            count_ = 0;
+            return false;
+        }
+        if (++count_ < kDetectStableSamples) {
+            return false;
+        }
+        in_ = in;
+        count_ = 0;
+        return true;
+    }
+    constexpr bool In() const { return in_; }
+
+private:
+    bool in_;
+    int count_ = 0;
+};
+
 constexpr const char *Name(Outcome o) {
     switch (o) {
         case Outcome::kOk: return "mounted";

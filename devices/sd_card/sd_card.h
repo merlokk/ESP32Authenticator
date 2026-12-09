@@ -4,7 +4,9 @@
 // native SDMMC 1-bit (X4 Pro), or SPI on the panel's bus (Sticky, spi_bus.h;
 // mounted after epd::Init). Mounted once at boot; never formatted: the card
 // holds the reader's books too. A card-detect line (Sticky) is read before
-// mounting; a card pulled out later shows up as I/O errors.
+// mounting and then watched (a task): a card put in is mounted, one pulled
+// out unmounted. Without it (X4 Pro) a card pulled out shows up as I/O
+// errors.
 
 #include <cstdint>
 
@@ -23,6 +25,11 @@ esp_err_t Init();
 
 bool Mounted();
 Outcome Status();
+
+// Called from the card-detect watcher (task stack 4 KB): false before the
+// unmount of a card pulled out, true after a card put in was mounted (or
+// failed to: Mounted() says). Set at boot.
+void SetChangeHook(void (*hook)(bool in));
 
 // The card reader (usb.h): FAT unmounted (files under /sdcard fail
 // meanwhile), the card itself kept powered and initialised for a USB host's

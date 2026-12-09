@@ -1851,6 +1851,13 @@ extern "C" void app_main() {
     // Not fatal: `sd` says why it is not mounted. An SPI card on the panel's
     // bus waits for epd::Init (its probe bit-bangs the shared lines).
     const bool sd_after_panel = boards::SdSharesDisplayBus(boards::kBoard);
+    // A card pulled out (the Sticky's detect line): the vault and fido.bin
+    // let go of their files first; a card put in waits for the PIN.
+    sd_card::SetChangeHook([](bool in) {
+        if (!in) {
+            vault::Lock();
+        }
+    });
     if (!sd_after_panel) {
         sd_card::Init();
     }

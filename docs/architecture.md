@@ -281,7 +281,9 @@ of boot.
 Sticky: SPI (`sdspi`) on the panel's SPI2 (`devices/spi_bus`; the panel holds
 the bus per CS pulse), mounted after `epd::Init`; 20 MHz twice, then 10 MHz;
 only CS and MISO driven low in the power cycle; card detect read first (none:
-`no card`, no attempt); no `Lend` (no USB).
+`no card`, no attempt), then watched (`sd_watch` task, 100 ms, 500 ms steady,
+`DetectFilter` pure): out locks the vault (`SetChangeHook`) and unmounts, in
+mounts; no `Lend` (no USB).
 
 LED (`devices/led`, from approver-esp32-yubikey): WS2812 driven by UART1 at
 3.33 Mbaud, 6 data bits, TX inverted (two bit cells per character, no RMT);

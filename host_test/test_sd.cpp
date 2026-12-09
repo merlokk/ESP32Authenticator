@@ -40,6 +40,29 @@ void test_sd_retry(void) {
     TEST_ASSERT_TRUE(Retry(2, Outcome::kNoAnswer, 1));
 }
 
+void test_sd_detect_filter(void) {
+    sd_card::DetectFilter f(false);
+    // A bounce shorter than the window changes nothing.
+    for (int i = 0; i < sd_card::kDetectStableSamples - 1; ++i) {
+        TEST_ASSERT_FALSE(f.Sample(true));
+    }
+    TEST_ASSERT_FALSE(f.Sample(false));
+    TEST_ASSERT_FALSE(f.In());
+    // A steady card: in, once.
+    for (int i = 0; i < sd_card::kDetectStableSamples - 1; ++i) {
+        TEST_ASSERT_FALSE(f.Sample(true));
+    }
+    TEST_ASSERT_TRUE(f.Sample(true));
+    TEST_ASSERT_TRUE(f.In());
+    TEST_ASSERT_FALSE(f.Sample(true));
+    // Pulled out: out after the window.
+    for (int i = 0; i < sd_card::kDetectStableSamples - 1; ++i) {
+        TEST_ASSERT_FALSE(f.Sample(false));
+    }
+    TEST_ASSERT_TRUE(f.Sample(false));
+    TEST_ASSERT_FALSE(f.In());
+}
+
 void AssertJoin(const char *rel, const char *expected) {
     char out[64];
     TEST_ASSERT_TRUE_MESSAGE(sd_card::JoinPath("/sdcard", rel, out, sizeof out), rel);
@@ -90,6 +113,7 @@ void test_sd_format_bytes(void) {
 void RegisterSdTests(void) {
     RUN_TEST(test_sd_attempt_clock);
     RUN_TEST(test_sd_retry);
+    RUN_TEST(test_sd_detect_filter);
     RUN_TEST(test_sd_join_path);
     RUN_TEST(test_sd_join_path_refuses);
     RUN_TEST(test_sd_format_bytes);

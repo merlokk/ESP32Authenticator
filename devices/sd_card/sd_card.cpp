@@ -11,6 +11,7 @@
 #include "esp_log.h"
 #include "esp_vfs_fat.h"
 #include "freertos/FreeRTOS.h"
+#include "freertos/semphr.h"
 #include "freertos/task.h"
 #include "sd_protocol_defs.h"
 #include "sdmmc_cmd.h"
@@ -27,6 +28,24 @@ sdmmc_card_t *card = nullptr;
 Outcome status = Outcome::kNoAnswer;
 uint32_t card_khz = 0;           // the clock the mount came up at
 sdmmc_card_t *lent = nullptr;    // the card without FAT, while a USB host has it
+
+void (*change_hook)(bool in) = nullptr;
+// Mount / unmount / lend: the main task (boot), the console (`sd mount`), the
+// card reader and the card-detect watcher.
+StaticSemaphore_t lock_storage;
+SemaphoreHandle_t lock = nullptr;
+
+class Guard {
+public:
+    Guard() {
+        if (lock != nullptr) xSemaphoreTake(lock, portMAX_DELAY);
+    }
+    ~Guard() {
+        if (lock != nullptr) xSemaphoreGive(lock);
+    }
+    Guard(const Guard &) = delete;
+    Guard &operator=(const Guard &) = delete;
+};
 
 bool Spi() { return boards::kBoard.sd_pins.bus == boards::SdBus::kSpi; }
 
@@ -186,13 +205,6 @@ esp_err_t Mount() {
         gpio_reset_pin(static_cast<gpio_num_t>(pin));
         gpio_set_direction(static_cast<gpio_num_t>(pin), GPIO_MODE_OUTPUT);
     }
-    const int8_t detect = boards::kBoard.sd_pins.detect;
-    if (detect != boards::kNoPin) {
-        gpio_reset_pin(Gpio(detect));
-        gpio_set_direction(Gpio(detect), GPIO_MODE_INPUT);
-        gpio_set_pull_mode(Gpio(detect), GPIO_PULLUP_ONLY);  // none fitted (Sticky R45)
-        vTaskDelay(pdMS_TO_TICKS(1));
-    }
     if (!CardIn()) {
         status = Outcome::kNoCard;
         Power(false);  // nothing to feed
@@ -220,19 +232,73 @@ esp_err_t Mount() {
     return ESP_OK;
 }
 
+// The card gone: FAT off (open files fail from here), the power off.
+void Unmount() {
+    if (card != nullptr) {
+        esp_vfs_fat_sdcard_unmount(kBasePath, card);
+        card = nullptr;
+    }
+    status = Outcome::kNoCard;
+    Power(false);
+    ESP_LOGW(TAG, "card out: unmounted");
+}
+
+// The card-detect line, polled (sd_policy.h DetectFilter): a card put in is
+// mounted, one pulled out unmounted; the hook first on the way out (the
+// stores let go of their files), after the mount on the way in.
+void Watch(void *) {
+    DetectFilter filter(CardIn());
+    for (;;) {
+        vTaskDelay(pdMS_TO_TICKS(kDetectPollMs));
+        if (!filter.Sample(CardIn())) {
+            continue;
+        }
+        if (filter.In()) {
+            ESP_LOGI(TAG, "card in");
+            {
+                Guard guard;
+                if (card == nullptr && lent == nullptr) {
+                    Mount();
+                }
+            }
+            if (change_hook != nullptr) change_hook(true);
+        } else {
+            if (change_hook != nullptr) change_hook(false);
+            Guard guard;
+            Unmount();
+        }
+    }
+}
+
 }  // namespace
 
 esp_err_t Init() {
     if (!boards::kBoard.has_sd_card || card != nullptr) {
         return card != nullptr ? ESP_OK : ESP_ERR_NOT_SUPPORTED;
     }
-    return Mount();
+    lock = xSemaphoreCreateMutexStatic(&lock_storage);
+    const int8_t detect = boards::kBoard.sd_pins.detect;
+    if (detect != boards::kNoPin) {
+        gpio_reset_pin(Gpio(detect));
+        gpio_set_direction(Gpio(detect), GPIO_MODE_INPUT);
+        gpio_set_pull_mode(Gpio(detect), GPIO_PULLUP_ONLY);  // none fitted (Sticky R45)
+        vTaskDelay(pdMS_TO_TICKS(1));
+    }
+    const esp_err_t err = Mount();
+    if (detect != boards::kNoPin) {
+        // Mount / unmount and the change hook (vault::Lock) run here.
+        xTaskCreate(Watch, "sd_watch", 4096, nullptr, 2, nullptr);
+    }
+    return err;
 }
+
+void SetChangeHook(void (*hook)(bool in)) { change_hook = hook; }
 
 esp_err_t Lend(sdmmc_card_t **out) {
     if (Spi()) {
         return ESP_ERR_NOT_SUPPORTED;  // the card reader is SDMMC only (no USB on the Sticky)
     }
+    Guard guard;
     if (card == nullptr) {
         return lent != nullptr ? ESP_ERR_INVALID_STATE : ESP_ERR_NOT_FOUND;
     }
@@ -271,6 +337,7 @@ esp_err_t Lend(sdmmc_card_t **out) {
 }
 
 esp_err_t TakeBack() {
+    Guard guard;
     if (lent == nullptr) {
         return ESP_ERR_INVALID_STATE;
     }
@@ -283,6 +350,7 @@ esp_err_t TakeBack() {
 bool Lent() { return lent != nullptr; }
 
 esp_err_t Remount() {
+    Guard guard;
     if (card != nullptr || lent != nullptr || !boards::kBoard.has_sd_card) {
         return card != nullptr ? ESP_OK : ESP_ERR_INVALID_STATE;
     }
