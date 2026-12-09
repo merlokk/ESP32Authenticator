@@ -6,6 +6,7 @@
 #include "board.h"
 #include "driver/gpio.h"
 #include "driver/sdmmc_host.h"
+#include "driver/sdspi_host.h"
 #include "esp_heap_caps.h"
 #include "esp_log.h"
 #include "esp_vfs_fat.h"
@@ -13,6 +14,7 @@
 #include "freertos/task.h"
 #include "sd_protocol_defs.h"
 #include "sdmmc_cmd.h"
+#include "spi_bus.h"
 
 namespace sd_card {
 
@@ -25,6 +27,10 @@ sdmmc_card_t *card = nullptr;
 Outcome status = Outcome::kNoAnswer;
 uint32_t card_khz = 0;           // the clock the mount came up at
 sdmmc_card_t *lent = nullptr;    // the card without FAT, while a USB host has it
+
+bool Spi() { return boards::kBoard.sd_pins.bus == boards::SdBus::kSpi; }
+
+gpio_num_t Gpio(int8_t pin) { return static_cast<gpio_num_t>(pin); }
 
 void Power(bool on) {
     const int8_t pin = boards::kBoard.sd_pins.power_enable;
@@ -78,7 +84,7 @@ void BusLow() {
     const boards::SdPins &pins = boards::kBoard.sd_pins;
     const int8_t lines[] = {pins.clk, pins.cmd, pins.d0};
     for (const int8_t p : lines) {
-        const gpio_num_t g = static_cast<gpio_num_t>(p);
+        const gpio_num_t g = Gpio(p);
         gpio_reset_pin(g);
         gpio_pullup_dis(g);
         gpio_set_direction(g, GPIO_MODE_OUTPUT);
@@ -86,24 +92,77 @@ void BusLow() {
     }
 }
 
-Outcome Attempt(int i) {
-    BusLow();
+// SPI: SCK / MOSI belong to the panel's bus (never reset here), so only CS
+// and MISO go low while the power is off. MISO keeps its input routing to the
+// bus (no pin reset): only its output is switched on and off again.
+void SpiLinesLow(bool low) {
+    const boards::SdPins &pins = boards::kBoard.sd_pins;
+    gpio_set_direction(Gpio(pins.cs), GPIO_MODE_OUTPUT);
+    gpio_set_level(Gpio(pins.cs), low ? 0 : 1);
+    if (low) {
+        gpio_set_direction(Gpio(pins.d0), GPIO_MODE_OUTPUT);
+        gpio_set_level(Gpio(pins.d0), 0);
+    } else {
+        gpio_set_direction(Gpio(pins.d0), GPIO_MODE_INPUT);
+    }
+}
+
+void PowerCycle() {
+    if (Spi()) {
+        SpiLinesLow(true);
+    } else {
+        BusLow();
+    }
     Power(false);
     vTaskDelay(pdMS_TO_TICKS(kPowerOffMs));
     Power(true);  // and left on: switching it off later breaks every read
     vTaskDelay(pdMS_TO_TICKS(kPowerOnMs));
+    if (Spi()) {
+        SpiLinesLow(false);
+    }
+}
 
-    sdmmc_host_t host = {};
-    sdmmc_slot_config_t slot = {};
-    Configure(AttemptKhz(i), &host, &slot);
+// SPI (sdspi) on the shared bus, at `khz`.
+esp_err_t MountSpi(uint32_t khz, const esp_vfs_fat_mount_config_t &mount, sdmmc_card_t **c) {
+    esp_err_t err = spi_bus::Init();
+    if (err != ESP_OK) {
+        return err;
+    }
+    sdmmc_host_t host = SDSPI_HOST_DEFAULT();
+    host.slot = spi_bus::kHost;
+    host.max_freq_khz = static_cast<int>(khz);
+    sdspi_device_config_t dev = SDSPI_DEVICE_CONFIG_DEFAULT();
+    dev.host_id = spi_bus::kHost;
+    dev.gpio_cs = Gpio(boards::kBoard.sd_pins.cs);
+    // Card detect: read here before an attempt (CardIn), not by sdspi.
+    return esp_vfs_fat_sdspi_mount(kBasePath, &host, &dev, &mount, c);
+}
 
-    esp_vfs_fat_sdmmc_mount_config_t mount = {};
+// The card-detect line, low = a card (internal pull-up); none: assume one.
+bool CardIn() {
+    const int8_t pin = boards::kBoard.sd_pins.detect;
+    return pin == boards::kNoPin || gpio_get_level(Gpio(pin)) == 0;
+}
+
+Outcome Attempt(int i) {
+    PowerCycle();
+    const uint32_t khz = AttemptKhz(Spi(), i);
+
+    esp_vfs_fat_mount_config_t mount = {};
     mount.format_if_mount_failed = false;  // never: the card holds the reader's books
     mount.max_files = 4;
     mount.allocation_unit_size = 0;
 
     sdmmc_card_t *c = nullptr;
-    esp_err_t err = esp_vfs_fat_sdmmc_mount(kBasePath, &host, &slot, &mount, &c);
+    esp_err_t err;
+    if (Spi()) {
+        err = MountSpi(khz, mount, &c);
+    } else {
+        sdmmc_host_t host = {};
+        sdmmc_slot_config_t slot = {};
+        Configure(khz, &host, &slot);
+        err = esp_vfs_fat_sdmmc_mount(kBasePath, &host, &slot, &mount, &c);
+    }
     if (err == ESP_OK) {
         err = ReadSectorZero(c);
         if (err != ESP_OK) {
@@ -112,10 +171,10 @@ Outcome Attempt(int i) {
             return Outcome::kFailed;
         }
         card = c;
-        card_khz = AttemptKhz(i);
+        card_khz = khz;
         return Outcome::kOk;
     }
-    ESP_LOGW(TAG, "attempt %d at %u kHz: %s", i + 1, static_cast<unsigned>(AttemptKhz(i)),
+    ESP_LOGW(TAG, "attempt %d at %u kHz: %s", i + 1, static_cast<unsigned>(khz),
              esp_err_to_name(err));
     return Classify(err);
 }
@@ -126,6 +185,19 @@ esp_err_t Mount() {
     if (pin != boards::kNoPin) {
         gpio_reset_pin(static_cast<gpio_num_t>(pin));
         gpio_set_direction(static_cast<gpio_num_t>(pin), GPIO_MODE_OUTPUT);
+    }
+    const int8_t detect = boards::kBoard.sd_pins.detect;
+    if (detect != boards::kNoPin) {
+        gpio_reset_pin(Gpio(detect));
+        gpio_set_direction(Gpio(detect), GPIO_MODE_INPUT);
+        gpio_set_pull_mode(Gpio(detect), GPIO_PULLUP_ONLY);  // none fitted (Sticky R45)
+        vTaskDelay(pdMS_TO_TICKS(1));
+    }
+    if (!CardIn()) {
+        status = Outcome::kNoCard;
+        Power(false);  // nothing to feed
+        ESP_LOGW(TAG, "%s", Name(status));
+        return ESP_FAIL;
     }
     int no_answer = 0;
     for (int i = 0; i < kMaxAttempts; ++i) {
@@ -154,14 +226,13 @@ esp_err_t Init() {
     if (!boards::kBoard.has_sd_card || card != nullptr) {
         return card != nullptr ? ESP_OK : ESP_ERR_NOT_SUPPORTED;
     }
-    if (boards::kBoard.sd_pins.bus != boards::SdBus::kSdmmc) {
-        ESP_LOGW(TAG, "%s: no driver yet", boards::Name(boards::kBoard.sd_pins.bus));
-        return ESP_ERR_NOT_SUPPORTED;
-    }
     return Mount();
 }
 
 esp_err_t Lend(sdmmc_card_t **out) {
+    if (Spi()) {
+        return ESP_ERR_NOT_SUPPORTED;  // the card reader is SDMMC only (no USB on the Sticky)
+    }
     if (card == nullptr) {
         return lent != nullptr ? ESP_ERR_INVALID_STATE : ESP_ERR_NOT_FOUND;
     }
@@ -240,10 +311,6 @@ void PrintInfo() {
         printf("sd card    none on this board\n");
         return;
     }
-    if (boards::kBoard.sd_pins.bus != boards::SdBus::kSdmmc) {
-        printf("sd card    %s: no driver yet (no stores)\n", boards::Name(boards::kBoard.sd_pins.bus));
-        return;
-    }
     Info info = {};
     if (card == nullptr) {
         printf("sd card    %s\n", lent != nullptr ? "a USB drive (usb reader): FAT unmounted"
@@ -253,8 +320,9 @@ void PrintInfo() {
     const esp_err_t err = GetInfo(&info);
     char size[16];
     FormatBytes(info.bytes, size, sizeof size);
-    printf("sd card    %s, %s%s, 1-bit, %u kHz\n", info.name, size,
-           info.high_capacity ? " (SDHC/SDXC)" : "", static_cast<unsigned>(info.khz));
+    printf("sd card    %s, %s%s, %s, %u kHz\n", info.name, size,
+           info.high_capacity ? " (SDHC/SDXC)" : "", boards::Name(boards::kBoard.sd_pins.bus),
+           static_cast<unsigned>(info.khz));
     printf("mounted    %s (FAT)\n", kBasePath);
     if (err != ESP_OK) {
         printf("fs         %s\n", esp_err_to_name(err));

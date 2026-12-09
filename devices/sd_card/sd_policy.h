@@ -12,7 +12,7 @@
 
 namespace sd_card {
 
-// The power enable (active low) before each attempt: off this long, then on
+// The power enable before each attempt: off this long, then on
 // this long before the first command.
 inline constexpr uint32_t kPowerOffMs = 80;
 inline constexpr uint32_t kPowerOnMs = 120;
@@ -23,18 +23,24 @@ inline constexpr int kMaxAttempts = 4;
 enum class Outcome : uint8_t {
     kOk,
     kNoAnswer,      // the card does not answer (none inserted, or not yet)
+    kNoCard,        // the card-detect line says none: no attempt made
     kNoFilesystem,  // a card, but no FAT on it: never formatted here
     kFailed,        // anything else: a marginal data path, a bad read
 };
 
-// Clock for attempt `i` (0-based): 40 MHz twice, then 20 MHz.
-constexpr uint32_t AttemptKhz(int i) { return i < 2 ? 40000 : 20000; }
+// Clock for attempt `i` (0-based). SDMMC: 40 MHz twice, then 20 MHz. SPI
+// (sdspi tops out at 20 MHz; the Sticky's card is on the panel's FPC lines):
+// 20 MHz twice, then 10 MHz.
+constexpr uint32_t AttemptKhz(bool spi, int i) {
+    return (i < 2 ? 40000u : 20000u) / (spi ? 2u : 1u);
+}
 
 // Whether to try again after attempt `i` ended with `o`, given how many
 // attempts in a row the card did not answer. A missing card costs two
 // attempts; a card without FAT none (retrying does not make one).
 constexpr bool Retry(int i, Outcome o, int no_answer_in_a_row) {
-    if (o == Outcome::kOk || o == Outcome::kNoFilesystem || i + 1 >= kMaxAttempts) {
+    if (o == Outcome::kOk || o == Outcome::kNoFilesystem || o == Outcome::kNoCard ||
+        i + 1 >= kMaxAttempts) {
         return false;
     }
     return o != Outcome::kNoAnswer || no_answer_in_a_row < 2;
@@ -44,6 +50,7 @@ constexpr const char *Name(Outcome o) {
     switch (o) {
         case Outcome::kOk: return "mounted";
         case Outcome::kNoAnswer: return "no card (no answer)";
+        case Outcome::kNoCard: return "no card";
         case Outcome::kNoFilesystem: return "no FAT file system (left as is)";
         case Outcome::kFailed: return "failed";
     }

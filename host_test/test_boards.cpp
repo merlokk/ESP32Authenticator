@@ -96,6 +96,15 @@ void test_boards_sticky(void) {
     TEST_ASSERT_EQUAL_INT(kSticky.display_pins.sclk, kSticky.sd_pins.clk);
     TEST_ASSERT_EQUAL_INT(kSticky.display_pins.mosi, kSticky.sd_pins.cmd);
     TEST_ASSERT_EQUAL_INT(8, kSticky.sd_pins.cs);
+    // One bus: the panel's lines and the card's MISO; mounted after the panel.
+    TEST_ASSERT_TRUE(boards::SdSharesDisplayBus(kSticky));
+    TEST_ASSERT_EQUAL_INT(14, boards::SpiBus(kSticky).mosi);
+    TEST_ASSERT_EQUAL_INT(13, boards::SpiBus(kSticky).sclk);
+    TEST_ASSERT_EQUAL_INT(12, boards::SpiBus(kSticky).miso);
+    TEST_ASSERT_FALSE(boards::SdSharesDisplayBus(kX4));  // SDMMC on its own pins
+    TEST_ASSERT_EQUAL_INT(kX4.display_pins.mosi, boards::SpiBus(kX4).mosi);
+    TEST_ASSERT_EQUAL_INT(boards::kNoPin, boards::SpiBus(kX4).miso);
+    TEST_ASSERT_EQUAL_INT(boards::kNoPin, boards::SpiBus(kDev).mosi);  // no SPI device
     TEST_ASSERT_TRUE(kSticky.sd_pins.power_active_high);
     TEST_ASSERT_EQUAL_INT(47, kSticky.display_pins.power_enable);
     // Charging = GPIO40 low (BQ25616 STAT); GPIO9 is USB present.
@@ -123,6 +132,10 @@ void test_boards_spi_sd_shares_only_sck_mosi(void) {
     EditedSticky miso_on_dc;
     miso_on_dc.sd_pins.d0 = miso_on_dc.display_pins.dc;
     TEST_ASSERT_NOT_NULL(boards::CheckPins(miso_on_dc));
+    EditedSticky own_clock;  // one SPI host: the card on the panel's SCK too
+    own_clock.sd_pins.clk = 38;
+    TEST_ASSERT_EQUAL_STRING("an SPI SD card off the display's SCK / MOSI",
+                             boards::CheckPins(own_clock));
     EditedSticky no_display;  // nothing to share with
     no_display.display = boards::DisplayType::kNone;
     TEST_ASSERT_NOT_NULL(boards::CheckPins(no_display));

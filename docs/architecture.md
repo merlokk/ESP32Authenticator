@@ -47,7 +47,7 @@ Reference ESP-IDF + LVGL project: `../../ai-remote/approver-esp32` ([GitHub](htt
 | `bootloader_components/` | 2nd stage bootloader hooks: `power_latch` sets the Sticky's power latch ~25 ms after Power (`CONFIG_AUTH_BOOT_POWER_LATCH`, its `Kconfig.projbuild`; on in `sdkconfig.defaults.sticky`, the pins checked against the board class); the app would take ~1.5 s (image check, PSRAM test) and a short press would not start it. Only `idf.py flash` writes the bootloader, not OTA |
 | `host_test/` | host tests (Unity, MSVC), no board: see Tests |
 | `utils/` | host-side Python tools over the USB console (`device.py`: console session; `console.py`: any command, the raw log; `spiffs.py`: ls/info/rm/get/put; `wallpaper.py`: wallpapers on the card; `firmware.py`: `/sdcard/firmware.bin`, `ota sd`; `ble.py`: ble commands, `kb` text quoting; `screenshot.py`: the screen as a PNG; `second_device.py`: a second device on the server, for testing the sync), see [utils/README.md](../utils/README.md) |
-| `devices/` | hardware drivers, one component per device (`hardware`: SoC info, eFuse, USB host connected; `usb`: the USB port, see USB; `spiffs_fs`: SPIFFS on `spiffs` at `/spiffs`, never formatted, it holds stock data on the X4 Pro; `ble`, `ble_kb`, `ble_fido`: see BLE; `wifi`: the radio (`wifi::Radio`), no decisions, stores nothing; `buttons`: GPIO buttons, polled, debounced 25 ms (`button_logic.h`, pure: debounce, short/long press from approver-esp32; single/double/... press: `MultiPress`, 400 ms gap; `key_events.h`, pure: one `KeyTracker` per button: pressed / released edges, long at 600 ms (fired while held), click xN 400 ms after the last release, a press is long or a click, never both; a finger down at boot is no press), pins from the board; `keypad`: the one owner of the board's buttons, a task polling every 10 ms, events in a queue (16, full: dropped and counted) for the UI, listeners called from the task (bindings), `Pressed()` / `HeldMs()` for the rest (FIDO2 presence), console `keys`; `rng`: the hardware RNG (`rng::Fill`, `rng::Hex`; `rng_logic.h`, pure: bytes as hex), true random while BLE or Wi-Fi is on, console `rng`; `crypto`: random bytes from `rng`, SHA-256, AES-256-CBC, AES-256-GCM, HMAC-SHA1 via PSA, HOTP/TOTP (`otp.h`, pure: counter, truncation); `clock`: `rtc::Clock`, see Time; `led`: one WS2812 from UART1, see Boards; `i2c_bus`: the board's I2C bus, leased (from approver-esp32), see Boards; `battery`: CW2017 fuel gauge and charger STAT, see Boards; `sd_card`: microSD over SDMMC, FAT at `/sdcard`, see Boards; `frontlight`: cool and warm LED strings on LEDC, see Boards; `buzzer`: the Sticky's transducer, a square wave on LEDC, sounds in their own task (`buzzer_logic.h`, pure: the sounds' tones), two beeps when FIDO2 waits for a press, console `buzzer`; `touch`: the GT911 on the leased I2C bus (`gt911_logic.h`, pure), polled by the keypad task, see Boards; `epd`: the e-ink panel (SSD1677 / UC8179 / UC8279 / SSD2677, detected), see Boards; `boards`: board classes, see Boards). `devices/config.h`: the board the firmware is built for |
+| `devices/` | hardware drivers, one component per device (`hardware`: SoC info, eFuse, USB host connected; `usb`: the USB port, see USB; `spiffs_fs`: SPIFFS on `spiffs` at `/spiffs`, never formatted, it holds stock data on the X4 Pro; `ble`, `ble_kb`, `ble_fido`: see BLE; `wifi`: the radio (`wifi::Radio`), no decisions, stores nothing; `buttons`: GPIO buttons, polled, debounced 25 ms (`button_logic.h`, pure: debounce, short/long press from approver-esp32; single/double/... press: `MultiPress`, 400 ms gap; `key_events.h`, pure: one `KeyTracker` per button: pressed / released edges, long at 600 ms (fired while held), click xN 400 ms after the last release, a press is long or a click, never both; a finger down at boot is no press), pins from the board; `keypad`: the one owner of the board's buttons, a task polling every 10 ms, events in a queue (16, full: dropped and counted) for the UI, listeners called from the task (bindings), `Pressed()` / `HeldMs()` for the rest (FIDO2 presence), console `keys`; `rng`: the hardware RNG (`rng::Fill`, `rng::Hex`; `rng_logic.h`, pure: bytes as hex), true random while BLE or Wi-Fi is on, console `rng`; `crypto`: random bytes from `rng`, SHA-256, AES-256-CBC, AES-256-GCM, HMAC-SHA1 via PSA, HOTP/TOTP (`otp.h`, pure: counter, truncation); `clock`: `rtc::Clock`, see Time; `led`: one WS2812 from UART1, see Boards; `i2c_bus`: the board's I2C bus, leased (from approver-esp32), see Boards; `battery`: CW2017 fuel gauge and charger STAT, see Boards; `sd_card`: microSD over SDMMC (X4 Pro) or SPI on the panel's bus (Sticky), FAT at `/sdcard`, see Boards; `spi_bus`: the one SPI bus (SPI2), the panel and the Sticky's card, each holding it while its CS is low; `frontlight`: cool and warm LED strings on LEDC, see Boards; `buzzer`: the Sticky's transducer, a square wave on LEDC, sounds in their own task (`buzzer_logic.h`, pure: the sounds' tones), two beeps when FIDO2 waits for a press, console `buzzer`; `touch`: the GT911 on the leased I2C bus (`gt911_logic.h`, pure), polled by the keypad task, see Boards; `epd`: the e-ink panel (SSD1677 / UC8179 / UC8279 / SSD2677, detected), see Boards; `boards`: board classes, see Boards). `devices/config.h`: the board the firmware is built for |
 
 ## Config
 
@@ -264,8 +264,8 @@ level `On()` lights; the on/off state is not kept, the light starts off.
 Power x2 (`click x2`, a keypad listener in `main.cpp`) toggles it; console
 `light <level>` (saved, lights it), `light on|off` (now only).
 
-SD card (`devices/sd_card`): native SDMMC, 1-bit, FAT at `/sdcard`, mounted
-once at boot (`sd_card::Init()` after `battery::Init()`). Sequence from
+SD card (`devices/sd_card`): native SDMMC, 1-bit (X4 Pro), FAT at `/sdcard`,
+mounted once at boot (`sd_card::Init()` after `battery::Init()`). Sequence from
 FreeInk: power off 80 ms / on 120 ms (GPIO5, active low) before each
 attempt, mount, then a real read of sector 0; the power stays on. While
 the power is off CLK / CMD / D0 are driven low: pulled up, as a driver
@@ -274,10 +274,14 @@ or a software reset after it: no answer until a hard reset).
 `sd_policy.h` (pure): 40 MHz twice, then 20 MHz, at most 4 attempts; no
 answer twice = no card; no FAT = left alone. Never formatted (the card holds
 the reader's books). Long names in UTF-8 (`CONFIG_FATFS_API_ENCODING_UTF_8`).
-No card-detect line. Console `sd` (read-only), `sd mount` (again, as at
+No card-detect line (X4 Pro). Console `sd` (read-only), `sd mount` (again, as at
 boot), `[sd card]` in `hwinfo`. `Lend` / `TakeBack`: the card reader (USB).
 Measured: the stock 16 GB card mounts on the first attempt at 40 MHz, ~1 s
 of boot.
+Sticky: SPI (`sdspi`) on the panel's SPI2 (`devices/spi_bus`; the panel holds
+the bus per CS pulse), mounted after `epd::Init`; 20 MHz twice, then 10 MHz;
+only CS and MISO driven low in the power cycle; card detect read first (none:
+`no card`, no attempt); no `Lend` (no USB).
 
 LED (`devices/led`, from approver-esp32-yubikey): WS2812 driven by UART1 at
 3.33 Mbaud, 6 data bits, TX inverted (two bit cells per character, no RMT);

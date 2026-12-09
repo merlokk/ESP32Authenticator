@@ -42,7 +42,7 @@ enum class BatteryType : uint8_t {
 
 enum class SdBus : uint8_t {
     kSdmmc,  // 1-bit SDMMC on its own pins
-    kSpi,    // SPI, may share SCK / MOSI with the display (no driver yet)
+    kSpi,    // SPI, on the display's SCK / MOSI when there is one (spi_bus)
 };
 
 // Logical buttons. On the dev board the BOOT button is Left (FIDO2 user
@@ -215,6 +215,31 @@ constexpr bool SharedSpiLine(const Board &b, int8_t sd_line, int8_t display_line
            sd_line != kNoPin && sd_line == display_line;
 }
 
+// The SD card on the display's SPI bus: mounted after the panel's probe (it
+// bit-bangs the shared lines), and the panel holds the bus per CS pulse.
+constexpr bool SdSharesDisplayBus(const Board &b) {
+    return b.has_sd_card && SharedSpiLine(b, b.sd_pins.clk, b.display_pins.sclk) &&
+           SharedSpiLine(b, b.sd_pins.cmd, b.display_pins.mosi);
+}
+
+// The one SPI bus (SPI2, spi_bus): the display's lines, with the SD card's
+// MISO when the card shares them; an SPI card alone: its own lines.
+struct SpiBusPins {
+    int8_t mosi = kNoPin;
+    int8_t sclk = kNoPin;
+    int8_t miso = kNoPin;
+};
+constexpr SpiBusPins SpiBus(const Board &b) {
+    if (b.display != DisplayType::kNone) {
+        return {b.display_pins.mosi, b.display_pins.sclk,
+                SdSharesDisplayBus(b) ? b.sd_pins.d0 : kNoPin};
+    }
+    if (b.has_sd_card && b.sd_pins.bus == SdBus::kSpi) {
+        return {b.sd_pins.cmd, b.sd_pins.clk, b.sd_pins.d0};
+    }
+    return {};
+}
+
 constexpr bool IdOk(const char *id) {
     if (id == nullptr || id[0] == '\0') {
         return false;
@@ -310,6 +335,11 @@ constexpr const char *CheckPins(const Board &b) {
         (b.sd_pins.clk == kNoPin || b.sd_pins.cmd == kNoPin || b.sd_pins.d0 == kNoPin ||
          (b.sd_pins.bus == SdBus::kSpi && b.sd_pins.cs == kNoPin))) {
         return "an SD card without its pins";
+    }
+    // One SPI host for both: an SPI card next to a display is on its bus.
+    if (b.has_sd_card && b.sd_pins.bus == SdBus::kSpi && b.display != DisplayType::kNone &&
+        !SdSharesDisplayBus(b)) {
+        return "an SPI SD card off the display's SCK / MOSI";
     }
     if ((b.power_pins.power_hold == kNoPin) != (b.power_pins.power_lock == kNoPin)) {
         return "a power latch with one line";

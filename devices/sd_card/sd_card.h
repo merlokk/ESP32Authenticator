@@ -1,9 +1,10 @@
 #pragma once
 
-// The board's microSD card: native SDMMC, 1-bit, FAT at /sdcard (sd_policy.h
-// for the mount plan). Mounted once at boot; never formatted: the card holds
-// the reader's books too. No card-detect line: a card pulled out shows up as
-// I/O errors.
+// The board's microSD card, FAT at /sdcard (sd_policy.h for the mount plan):
+// native SDMMC 1-bit (X4 Pro), or SPI on the panel's bus (Sticky, spi_bus.h;
+// mounted after epd::Init). Mounted once at boot; never formatted: the card
+// holds the reader's books too. A card-detect line (Sticky) is read before
+// mounting; a card pulled out later shows up as I/O errors.
 
 #include <cstdint>
 
@@ -26,7 +27,8 @@ Outcome Status();
 // The card reader (usb.h): FAT unmounted (files under /sdcard fail
 // meanwhile), the card itself kept powered and initialised for a USB host's
 // block reads and writes. TakeBack mounts FAT again, as at boot (the host may
-// have changed anything). Lend: ESP_ERR_NOT_FOUND without a mounted card.
+// have changed anything). Lend: ESP_ERR_NOT_FOUND without a mounted card,
+// ESP_ERR_NOT_SUPPORTED on SPI.
 esp_err_t Lend(sdmmc_card_t **card);
 // Mounts FAT again as at boot when it is not (and the card is not lent).
 esp_err_t Remount();

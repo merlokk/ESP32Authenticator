@@ -12,16 +12,23 @@ using sd_card::Outcome;
 using sd_card::Retry;
 
 void test_sd_attempt_clock(void) {
-    TEST_ASSERT_EQUAL_UINT32(40000, sd_card::AttemptKhz(0));
-    TEST_ASSERT_EQUAL_UINT32(40000, sd_card::AttemptKhz(1));
-    TEST_ASSERT_EQUAL_UINT32(20000, sd_card::AttemptKhz(2));
-    TEST_ASSERT_EQUAL_UINT32(20000, sd_card::AttemptKhz(3));
+    TEST_ASSERT_EQUAL_UINT32(40000, sd_card::AttemptKhz(false, 0));
+    TEST_ASSERT_EQUAL_UINT32(40000, sd_card::AttemptKhz(false, 1));
+    TEST_ASSERT_EQUAL_UINT32(20000, sd_card::AttemptKhz(false, 2));
+    TEST_ASSERT_EQUAL_UINT32(20000, sd_card::AttemptKhz(false, 3));
+    // SPI: sdspi's 20 MHz at most.
+    TEST_ASSERT_EQUAL_UINT32(20000, sd_card::AttemptKhz(true, 0));
+    TEST_ASSERT_EQUAL_UINT32(20000, sd_card::AttemptKhz(true, 1));
+    TEST_ASSERT_EQUAL_UINT32(10000, sd_card::AttemptKhz(true, 2));
+    TEST_ASSERT_EQUAL_UINT32(10000, sd_card::AttemptKhz(true, 3));
 }
 
 void test_sd_retry(void) {
     // Mounted, or a card without FAT: done.
     TEST_ASSERT_FALSE(Retry(0, Outcome::kOk, 0));
     TEST_ASSERT_FALSE(Retry(0, Outcome::kNoFilesystem, 0));
+    // The detect line says none: no more attempts.
+    TEST_ASSERT_FALSE(Retry(0, Outcome::kNoCard, 0));
     // A marginal card: every attempt.
     TEST_ASSERT_TRUE(Retry(0, Outcome::kFailed, 0));
     TEST_ASSERT_TRUE(Retry(2, Outcome::kFailed, 0));

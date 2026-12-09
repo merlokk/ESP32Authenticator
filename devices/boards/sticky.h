@@ -4,8 +4,8 @@
 // and Seeed's ESP-IDF example pin_config.h. Power-up: the latch (hold high, a
 // rising edge on lock) first, the charger enabled; touch, panel and SD behind
 // their own power switches (active-high). Console on UART0 through a CH343P:
-// GPIO19/20 carry the microphone, not USB. Drivers still missing: SD over
-// SPI (hardware-sticky.md#porting).
+// GPIO19/20 carry the microphone, not USB. The SD card is SPI on the panel's
+// bus (spi_bus.h).
 
 #include "board_spec.h"
 

@@ -15,15 +15,16 @@
 #include "freertos/semphr.h"
 #include "freertos/task.h"
 #include "nvs.h"
+#include "spi_bus.h"
 
 namespace epd {
 
 namespace {
 
 constexpr const char *TAG = "epd";
-constexpr spi_host_device_t kHost = SPI2_HOST;
 // Rows per SPI transfer through the DMA bounce buffer (4000 bytes).
 constexpr size_t kChunkRows = 40;
+static_assert(kChunkRows * kRowBytes <= spi_bus::kMaxTransfer);
 
 struct Pins {
     gpio_num_t mosi, sclk, cs, dc, rst, busy;
@@ -148,6 +149,16 @@ int ReadScreenType() {
 
 // --- SPI: CS and DC by hand, one CS pulse per command and per data block ---
 
+// The bus held while CS is low: an SD card on the same lines (Sticky) waits
+// (spi_bus.h). Never across a BUSY wait.
+class Hold {
+public:
+    Hold() { spi_device_acquire_bus(spi, portMAX_DELAY); }
+    ~Hold() { spi_device_release_bus(spi); }
+    Hold(const Hold &) = delete;
+    Hold &operator=(const Hold &) = delete;
+};
+
 esp_err_t Transmit(const uint8_t *data, size_t len) {
     spi_transaction_t t = {};
     t.length = len * 8;
@@ -156,6 +167,7 @@ esp_err_t Transmit(const uint8_t *data, size_t len) {
 }
 
 esp_err_t Command(uint8_t cmd) {
+    Hold hold;
     Level(pins.dc, 0);
     Level(pins.cs, 0);
     bounce[0] = cmd;
@@ -169,6 +181,7 @@ esp_err_t Send(const Cmd &c) {
     esp_err_t err = Command(c.cmd);
     if (err == ESP_OK && c.len > 0) {
         memcpy(bounce, c.data, c.len);
+        Hold hold;
         Level(pins.cs, 0);
         err = Transmit(bounce, c.len);
         Level(pins.cs, 1);
@@ -191,6 +204,7 @@ esp_err_t SendBytes(uint8_t cmd, const uint8_t *data, size_t len) {
     esp_err_t err = Command(cmd);
     if (err == ESP_OK) {
         memcpy(bounce, data, len);
+        Hold hold;
         Level(pins.cs, 0);
         err = Transmit(bounce, len);
         Level(pins.cs, 1);
@@ -203,6 +217,7 @@ esp_err_t SendBytes(uint8_t cmd, const uint8_t *data, size_t len) {
 esp_err_t Plane(uint8_t cmd, const uint8_t *frame, uint8_t fill = 0xFF, bool invert = false) {
     esp_err_t err = Command(cmd);
     const uint16_t rows = RamRows(controller);
+    Hold hold;
     Level(pins.cs, 0);
     for (uint16_t first = 0; first < rows && err == ESP_OK; first += kChunkRows) {
         const uint16_t n = static_cast<uint16_t>(rows - first < kChunkRows ? rows - first : kChunkRows);
@@ -230,6 +245,7 @@ esp_err_t Plane(uint8_t cmd, const uint8_t *frame, uint8_t fill = 0xFF, bool inv
 esp_err_t PlanePairs(const uint8_t *old_frame, const uint8_t *new_frame) {
     constexpr size_t kRows = kChunkRows * kRowBytes / kSsd2677RowBytes;
     esp_err_t err = Command(kUcOld);
+    Hold hold;
     Level(pins.cs, 0);
     for (uint16_t first = 0; first < kHeight && err == ESP_OK; first += kRows) {
         const uint16_t n = static_cast<uint16_t>(kHeight - first < kRows ? kHeight - first : kRows);
@@ -277,6 +293,7 @@ esp_err_t ReadAfter(uint8_t cmd, uint8_t *out) {
         spi_transaction_t t = {};
         t.flags = SPI_TRANS_USE_RXDATA;
         t.rxlength = 8;
+        Hold hold;
         Level(pins.cs, 0);
         err = spi_device_polling_transmit(spi, &t);
         Level(pins.cs, 1);
@@ -496,14 +513,8 @@ esp_err_t Init() {
     }
     memset(shown, 0xFF, kFrameBytes);
 
-    spi_bus_config_t bus = {};
-    bus.mosi_io_num = pins.mosi;
-    bus.miso_io_num = -1;
-    bus.sclk_io_num = pins.sclk;
-    bus.quadwp_io_num = -1;
-    bus.quadhd_io_num = -1;
-    bus.max_transfer_sz = kChunkRows * kRowBytes;
-    esp_err_t err = spi_bus_initialize(kHost, &bus, SPI_DMA_CH_AUTO);
+    // After the probe: it bit-bangs SCK / MOSI, which the bus then takes.
+    esp_err_t err = spi_bus::Init();
     if (err == ESP_OK) {
         spi_device_interface_config_t dev = {};
         dev.mode = 0;
@@ -513,7 +524,7 @@ esp_err_t Init() {
         if (controller == Controller::kSsd2677) {
             dev.flags = SPI_DEVICE_HALFDUPLEX | SPI_DEVICE_3WIRE;  // reads its temperature
         }
-        err = spi_bus_add_device(kHost, &dev, &spi);
+        err = spi_bus_add_device(spi_bus::kHost, &dev, &spi);
     }
     if (err != ESP_OK) {
         ESP_LOGE(TAG, "spi: %s", esp_err_to_name(err));

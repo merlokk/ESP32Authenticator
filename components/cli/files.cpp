@@ -9,6 +9,8 @@
 #include <cstring>
 #include <ctime>
 
+#include "board.h"
+#include "driver/uart.h"
 #include "esp_attr.h"
 #include "esp_partition.h"
 #include "esp_rom_crc.h"
@@ -248,9 +250,22 @@ constexpr int kWriteIdleTimeoutS = 10;
 // than one block in flight (utils/spiffs.py waits for each '.').
 constexpr int kAckBlock = 192;
 
+// The console's input with a timeout: the USB port (usb::Read), or UART0 on a
+// board without the chip's USB (the Sticky: main.cpp ConsoleOnUart installs
+// the driver; the REPL is not reading while a command runs).
+int ConsoleRead(char *buf, size_t size, TickType_t timeout) {
+#if CONFIG_ESP_CONSOLE_UART
+    if (!boards::kBoard.has_native_usb) {
+        return uart_read_bytes(static_cast<uart_port_t>(CONFIG_ESP_CONSOLE_UART_NUM), buf, size,
+                               timeout);
+    }
+#endif
+    return usb::Read(buf, size, timeout);
+}
+
 // Reads one base64 line from the console into `writer`, in small chunks.
 // Leading CR/LF (left over from the command line) are skipped; the next CR/LF
-// ends the file. Reads the USB port directly (usb::Read) to get an idle
+// ends the file. Reads the port directly (ConsoleRead) to get an idle
 // timeout. Sets `acked` if any '.' was printed.
 // Returns nullptr on success, or an error text.
 const char *ReceiveBase64Line(Base64Writer &writer, bool *acked) {
@@ -258,7 +273,7 @@ const char *ReceiveBase64Line(Base64Writer &writer, bool *acked) {
     bool started = false;
     int block = 0;
     while (true) {
-        const int n = usb::Read(in, sizeof in, pdMS_TO_TICKS(kWriteIdleTimeoutS * 1000));
+        const int n = ConsoleRead(in, sizeof in, pdMS_TO_TICKS(kWriteIdleTimeoutS * 1000));
         if (n <= 0) {
             return "timeout waiting for data";
         }

@@ -145,9 +145,15 @@ needed:
   written from Seeed's `ssd2677.c` (found by VER byte 0 = 0x07; 2 bits a
   pixel, temperature waveforms, grey), not yet seen on a unit: the row order
   (bottom first) is derived, check `epd test edges` on one.
-- microSD ([plan](sticky-sd-plan.md)): SPI (`sdspi`) on the panel's bus (the SD driver refuses SPI for
-  now: no stores until then), or 1-bit SDMMC on GPIO13 / 14 / 12 through the
-  GPIO matrix; card detect.
+- microSD: done, SPI (`sdspi`, 20 MHz, 10 MHz on retries) on the panel's SPI2
+  (`devices/spi_bus`, MISO GPIO12); stores in `/sdcard/.authenticator`. The
+  panel holds the bus for each CS pulse (its CS is by hand across
+  transactions), never across BUSY; mounted after `epd::Init` (its probe
+  bit-bangs SCK / MOSI). Power cycle before an attempt: only CS and MISO
+  driven low. Card detect (GPIO11) read before mounting: no card, no attempts.
+  Not yet: a card pulled out or put in after boot (`sd mount` again).
+  Tried on our unit (3.8 GB SDHC): a 700 KB upload intact while the panel
+  refreshed. Console uploads (`sd put`, `spiffs write`) read UART0 here.
 - USB: console over UART0 / CH343P only. No USB FIDO2/U2F HID, no TinyUSB
   modes, no USB card reader: FIDO2 over BLE only. Flashing: plain `idf.py
   flash`.

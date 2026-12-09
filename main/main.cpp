@@ -1848,7 +1848,12 @@ extern "C" void app_main() {
     power::Boot();  // the pins latched through the last deep sleep, released
     boards::Init();  // LED red; the board's clock seeds the system clock (UTC)
     battery::Init();  // not fatal: `battery` reports a missing gauge
-    sd_card::Init();  // not fatal: `sd` says why it is not mounted
+    // Not fatal: `sd` says why it is not mounted. An SPI card on the panel's
+    // bus waits for epd::Init (its probe bit-bangs the shared lines).
+    const bool sd_after_panel = boards::SdSharesDisplayBus(boards::kBoard);
+    if (!sd_after_panel) {
+        sd_card::Init();
+    }
     keypad::AddListener(OnKey);  // bindings first: the task reads the list unlocked
     keypad::Start();  // the buttons: events, and Left for FIDO2 presence
     ota::Boot();  // a trial boot after an OTA update is confirmed by BootDone's timer
@@ -1885,6 +1890,9 @@ extern "C" void app_main() {
     }
     ble::SetName(ble_cfg.name);
     epd::Init();  // finds the panel's controller; draws nothing (the picture stays)
+    if (sd_after_panel) {
+        sd_card::Init();
+    }
     // Off at boot; config.json keeps the level a double press of Power lights.
     if (frontlight::Init() == ESP_OK) {
         frontlight::SetLevel(config::Get().frontlight.brightness, config::Get().frontlight.warmth);
