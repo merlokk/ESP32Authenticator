@@ -145,7 +145,7 @@ needed:
   written from Seeed's `ssd2677.c` (found by VER byte 0 = 0x07; 2 bits a
   pixel, temperature waveforms, grey), not yet seen on a unit: the row order
   (bottom first) is derived, check `epd test edges` on one.
-- microSD: SPI (`sdspi`) on the panel's bus (the SD driver refuses SPI for
+- microSD ([plan](sticky-sd-plan.md)): SPI (`sdspi`) on the panel's bus (the SD driver refuses SPI for
   now: no stores until then), or 1-bit SDMMC on GPIO13 / 14 / 12 through the
   GPIO matrix; card detect.
 - USB: console over UART0 / CH343P only. No USB FIDO2/U2F HID, no TinyUSB
