@@ -141,7 +141,8 @@ needed:
 - Battery: done, the BQ27220 read only (firmware 0x2002, sealed; our unit: 750
   of 750 mAh, design 7500 raw: x10 for R46); USB present (GPIO9, a plain
   input) read: `battery`, and USB power for the idle time.
-- Display: SSD1677 (ours: FLG / VER read 0xff, works) or SSD2677: driver
+- Display: SSD1677 (ours: FLG / VER read 0xff, 0x00 with no microSD in: the
+  data line is shared; both are SSD1677, works) or SSD2677: driver
   written from Seeed's `ssd2677.c` (found by VER byte 0 = 0x07; 2 bits a
   pixel, temperature waveforms, grey), not yet seen on a unit: the row order
   (bottom first) is derived, check `epd test edges` on one.
@@ -150,7 +151,8 @@ needed:
   panel holds the bus for each CS pulse (its CS is by hand across
   transactions), never across BUSY; mounted after `epd::Init` (its probe
   bit-bangs SCK / MOSI). Power cycle before an attempt: only CS and MISO
-  driven low. Card detect (GPIO11) read before mounting: no card, no attempts.
+  driven low. Card detect (GPIO11) read before mounting: no card, no attempts
+  (tried: `sd` says `no card`).
   Not yet: a card pulled out or put in after boot (`sd mount` again).
   Tried on our unit (3.8 GB SDHC): a 700 KB upload intact while the panel
   refreshed. Console uploads (`sd put`, `spiffs write`) read UART0 here.
