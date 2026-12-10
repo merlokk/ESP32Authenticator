@@ -51,6 +51,13 @@ python utils/console.py -p COM7 --log [seconds]            # read only: boot log
 - The app does not start after flashing:
   `python -m esptool -p COM7 --before no-reset --after watchdog-reset chip-id`
   (inside the IDF profile).
+- Opening the port with DTR/RTS asserted (pyserial's default) resets the
+  chip on USB Serial/JTAG: set `dtr = rts = False` before `open()`, as
+  `utils/device.py` does; a reset locks the vault (the PIN again).
+- The X4 Pro's USB drops for a moment when the board is handled (card in or
+  out, buttons): the port disappears and comes back, no reset. A script that
+  reads the log for a while reconnects (`console.py --log` does); polling
+  commands treat a failed open as "not now", not as a hung board.
 - Stacks: `ui` prints the ui task's free stack (and the push task's); keep an
   eye on it after UI changes.
 

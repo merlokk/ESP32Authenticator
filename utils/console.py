@@ -7,6 +7,7 @@
 `--log` never writes: use it when commands time out (a hung or boot-looping
 app does not read its console). It prints the boot log and any panic
 backtrace; decode the addresses with xtensa-esp32s3-elf-addr2line (build.md).
+A port that drops meanwhile is opened again when it is back.
 
 Exit code 1 when the device reports an error.
 """
@@ -21,22 +22,32 @@ from device import Device
 
 
 def read_log(port: str, seconds: float) -> int:
-    ser = serial.Serial()
-    ser.port = port
-    ser.baudrate = 115200
-    ser.timeout = 0.2
-    ser.dtr = False  # RTS asserted would reset the chip
-    ser.rts = False
-    ser.open()
-    try:
-        end = time.monotonic() + seconds
-        while time.monotonic() < end:
-            data = ser.read(4096)
-            if data:
-                sys.stdout.write(data.decode(errors="replace").replace("\r", ""))
-                sys.stdout.flush()
-    finally:
-        ser.close()
+    """Reads the port for `seconds`; a port that drops (the USB plug moves when
+    the board is handled) is opened again as soon as it is back."""
+    end = time.monotonic() + seconds
+    while time.monotonic() < end:
+        ser = serial.Serial()
+        ser.port = port
+        ser.baudrate = 115200
+        ser.timeout = 0.2
+        ser.dtr = False  # RTS asserted would reset the chip
+        ser.rts = False
+        try:
+            ser.open()
+        except serial.SerialException:
+            time.sleep(0.5)  # not back yet
+            continue
+        try:
+            while time.monotonic() < end:
+                data = ser.read(4096)
+                if data:
+                    sys.stdout.write(data.decode(errors="replace").replace("\r", ""))
+                    sys.stdout.flush()
+        except serial.SerialException:
+            sys.stdout.write(f"\n--- {time.strftime('%H:%M:%S')} {port} gone, waiting for it\n")
+            sys.stdout.flush()
+        finally:
+            ser.close()
     return 0
 
 
