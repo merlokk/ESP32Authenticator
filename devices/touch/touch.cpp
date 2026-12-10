@@ -26,6 +26,7 @@ gt::ConfigHead config = {};
 bool have_config = false;
 Snapshot snapshot = {};
 gt::Edges edges;  // under `lock`
+bool was_down = false;  // the last poll's answer, under `lock`
 // The keypad task writes the snapshot, the console reads it.
 portMUX_TYPE lock = portMUX_INITIALIZER_UNLOCKED;
 
@@ -152,14 +153,22 @@ esp_err_t Poll() {
         home = f.home;
         if (f.fresh) {
             ++snapshot.frames;
-            snapshot.at_ms = static_cast<uint32_t>(esp_timer_get_time() / 1000);
+            const uint32_t gap = gt::AgeMs(now, snapshot.at_ms);
+            if (snapshot.count > 0 && count > 0 && gap > snapshot.longest_gap_ms) {
+                snapshot.longest_gap_ms = gap;
+            }
+            snapshot.at_ms = now;  // the same stamp the age below is taken at
             snapshot.status = status;
             snapshot.count = count;
             memcpy(snapshot.raw, points, count * gt::kPointSize);
         }
     }
     // Every poll, a failed read too: a lost lift frame still ends the touch.
-    const bool down = gt::Touching(snapshot.count, now - snapshot.at_ms);
+    const bool down = gt::Touching(snapshot.count, now, snapshot.at_ms);
+    if (!down && snapshot.count > 0 && was_down) {
+        ++snapshot.stale_lifts;
+    }
+    was_down = down;
     const gt::Point p = down ? gt::DecodePoint(snapshot.raw) : gt::Point{};
     edges.Update(down, p.x, p.y);
     portEXIT_CRITICAL(&lock);
@@ -171,7 +180,7 @@ bool HomePressed() { return home; }
 bool Contact(gt::Point *out) {
     const uint32_t now = static_cast<uint32_t>(esp_timer_get_time() / 1000);
     portENTER_CRITICAL(&lock);
-    const bool down = gt::Touching(snapshot.count, now - snapshot.at_ms);
+    const bool down = gt::Touching(snapshot.count, now, snapshot.at_ms);
     if (down) {
         *out = gt::DecodePoint(snapshot.raw);
     }
@@ -221,8 +230,10 @@ void PrintInfo() {
                (config.switch1 & 0x08) != 0 ? ", X/Y swapped" : "");
     }
     const Snapshot s = GetSnapshot();
-    printf("frames     %lu new, %lu read errors", static_cast<unsigned long>(s.frames),
-           static_cast<unsigned long>(s.errors));
+    printf("frames     %lu new, %lu read errors, longest gap %lu ms, %lu stale lift(s)",
+           static_cast<unsigned long>(s.frames), static_cast<unsigned long>(s.errors),
+           static_cast<unsigned long>(s.longest_gap_ms),
+           static_cast<unsigned long>(s.stale_lifts));
     if (boards::kBoard.HasHomeKey()) {
         printf("; home %s", home ? "touched" : "not touched");
     }

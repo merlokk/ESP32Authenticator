@@ -30,6 +30,8 @@ struct Snapshot {
     uint32_t frames;  // new frames seen
     uint32_t errors;  // failed reads
     uint32_t at_ms;   // esp_timer time of the last new frame
+    uint32_t longest_gap_ms;  // between two new frames, a finger down in both
+    uint32_t stale_lifts;     // fingers let go by gt911::kStaleMs, not by a lift frame
     uint8_t status;   // of the last new frame
     uint8_t count;    // contacts in it (up to gt911::kMaxPoints read)
     uint8_t raw[gt911::kMaxPoints * gt911::kPointSize];

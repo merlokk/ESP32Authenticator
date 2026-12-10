@@ -64,10 +64,17 @@ void test_touch_point(void) {
 }
 
 void test_touch_stale_contacts(void) {
-    TEST_ASSERT_TRUE(gt::Touching(1, 0));
-    TEST_ASSERT_TRUE(gt::Touching(2, gt::kStaleMs));
-    TEST_ASSERT_FALSE(gt::Touching(0, 0));                // the lift frame
-    TEST_ASSERT_FALSE(gt::Touching(1, gt::kStaleMs + 1));  // lift frame lost
+    TEST_ASSERT_TRUE(gt::Touching(1, 1000, 1000));
+    TEST_ASSERT_TRUE(gt::Touching(2, 1000 + gt::kStaleMs, 1000));
+    TEST_ASSERT_FALSE(gt::Touching(0, 1000, 1000));                    // the lift frame
+    TEST_ASSERT_FALSE(gt::Touching(1, 1000 + gt::kStaleMs + 1, 1000));  // lift frame lost
+    // A frame stamped a millisecond after `now` (the Sticky's held Yes let
+    // go 25 times in 20 s): still down, not 49 days old.
+    TEST_ASSERT_TRUE(gt::Touching(1, 1000, 1001));
+    TEST_ASSERT_EQUAL_UINT32(0, gt::AgeMs(1000, 1001));
+    // The ms clock wrapping.
+    TEST_ASSERT_EQUAL_UINT32(20, gt::AgeMs(10, 0xFFFFFFF6u));
+    TEST_ASSERT_TRUE(gt::Touching(1, 10, 0xFFFFFFF6u));
 }
 
 void test_touch_edges_keep_every_tap(void) {

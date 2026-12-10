@@ -114,8 +114,16 @@ constexpr Frame Decode(uint8_t status, bool home_before) {
 // are gone.
 inline constexpr uint32_t kStaleMs = 100;
 
-constexpr bool Touching(uint8_t contacts, uint32_t age_ms) {
-    return contacts > 0 && age_ms <= kStaleMs;
+// Milliseconds from `at` to `now` (both esp_timer ms, wrapping). A stamp a
+// moment after `now` (taken later, or by another task meanwhile) is 0 old:
+// as an unsigned difference it was 49 days old, a finger let go for 20 ms.
+constexpr uint32_t AgeMs(uint32_t now, uint32_t at) {
+    return static_cast<int32_t>(now - at) < 0 ? 0 : now - at;
+}
+
+// The last new frame, with `contacts`, stamped `at`, still a finger at `now`.
+constexpr bool Touching(uint8_t contacts, uint32_t now, uint32_t at) {
+    return contacts > 0 && AgeMs(now, at) <= kStaleMs;
 }
 
 // A finger going down or up, where. LVGL reads the panel when its task is
