@@ -77,6 +77,10 @@ struct TouchPins {
     int8_t interrupt = kNoPin;
     int8_t power_enable = kNoPin;
     bool power_active_high = false;
+    // The sensor's axes against the portrait screen (ui::TouchToScreen):
+    // the X4 Pro's as they are; the Sticky's Y mirrored (y 0 at the bottom).
+    bool flip_x = false;
+    bool flip_y = false;
 };
 
 struct SdPins {

@@ -14,7 +14,7 @@ checked on our unit since 2026-11-29 where it says so.
 | Flash | 32 MB W25Q256JVEIQ (JEDEC 0xef/0x4019 on our unit), quad, 3.3 V: VDD_SPI forced by eFuse |
 | Radio | 2.4 GHz Wi-Fi, BLE 5.0 |
 | Display | 3.97" e-ink, 800×480 B/W, 4 grey levels, 235 PPI; SSD1677 or SSD2677 (detected); 24-pin FPC, booster on the board (GDR / RESE), BS1 low: 4-wire SPI |
-| Touch | GT911 capacitive, own I2C bus, own power switch |
+| Touch | GT911 capacitive, own I2C bus, own power switch; Y mirrored against the screen (y 0 at the bottom: `touch_pins.flip_y`) |
 | Frontlight | none |
 | Input | Power (GPIO4, also switches the power on), Up, Down; Reset in a hole (CHIP_PU) |
 | LEDs | green: USB power present (no GPIO); red: charging (BQ25616 STAT, GPIO40) |

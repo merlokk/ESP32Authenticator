@@ -4,6 +4,7 @@
 #include <cstdio>
 #include <cstring>
 
+#include "board.h"
 #include "epd.h"
 #include "esp_attr.h"
 #include "esp_heap_caps.h"
@@ -102,8 +103,14 @@ touch_cal::Calibration calibration;
 esp_err_t (*calibration_save)(const touch_cal::Calibration &calibration) = nullptr;
 ScreenPoint raw_down = {};
 
+// The board's sensor on the portrait screen, uncalibrated.
+ScreenPoint Raw(uint16_t tx, uint16_t ty) {
+    const boards::TouchPins &t = boards::kBoard.touch_pins;
+    return TouchToScreen(tx, ty, t.flip_x, t.flip_y);
+}
+
 ScreenPoint Calibrated(uint16_t tx, uint16_t ty) {
-    return touch_cal::Apply(calibration, TouchToScreen(tx, ty));
+    return touch_cal::Apply(calibration, Raw(tx, ty));
 }
 
 uint32_t TickMs() { return static_cast<uint32_t>(esp_timer_get_time() / 1000); }
@@ -232,7 +239,7 @@ void ReadTouch(lv_indev_t *, lv_indev_data_t *data) {
         PlayFake();
     } else if (touch::NextEdge(&e, &more)) {
         if (e.down) {
-            raw_down = TouchToScreen(e.x, e.y);
+            raw_down = Raw(e.x, e.y);
             Pressed(Calibrated(e.x, e.y));
         } else {
             Lifted();

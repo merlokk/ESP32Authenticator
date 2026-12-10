@@ -151,18 +151,26 @@ void test_ui_changed_pixels(void) {
 }
 
 void test_ui_touch_to_screen(void) {
-    // The sensor's corners land on the screen's corners (measured on the X4 Pro).
-    ui::ScreenPoint p = ui::TouchToScreen(0, 0);
+    // The X4 Pro: the sensor's corners land on the screen's corners.
+    ui::ScreenPoint p = ui::TouchToScreen(0, 0, false, false);
     TEST_ASSERT_EQUAL_UINT16(0, p.x);
     TEST_ASSERT_EQUAL_UINT16(0, p.y);
-    p = ui::TouchToScreen(479, 799);
+    p = ui::TouchToScreen(479, 799, false, false);
     TEST_ASSERT_EQUAL_UINT16(479, p.x);
     TEST_ASSERT_EQUAL_UINT16(799, p.y);
-    p = ui::TouchToScreen(100, 700);
+    p = ui::TouchToScreen(100, 700, false, false);
     TEST_ASSERT_EQUAL_UINT16(100, p.x);
     TEST_ASSERT_EQUAL_UINT16(700, p.y);
     // Past the edge: clamped onto it.
-    p = ui::TouchToScreen(480, 800);
+    p = ui::TouchToScreen(480, 800, false, false);
+    TEST_ASSERT_EQUAL_UINT16(479, p.x);
+    TEST_ASSERT_EQUAL_UINT16(799, p.y);
+    // The Sticky (Y mirrored): its PIN pad's erase key, measured at y 43..88,
+    // lands on the key (y 660..767).
+    p = ui::TouchToScreen(391, 88, false, true);
+    TEST_ASSERT_EQUAL_UINT16(391, p.x);
+    TEST_ASSERT_EQUAL_UINT16(711, p.y);
+    p = ui::TouchToScreen(0, 0, true, true);
     TEST_ASSERT_EQUAL_UINT16(479, p.x);
     TEST_ASSERT_EQUAL_UINT16(799, p.y);
 }

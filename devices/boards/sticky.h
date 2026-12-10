@@ -40,8 +40,9 @@ public:
         touch_i2c = {.scl = 2, .sda = 3};  // GT911 alone
         display_pins = {.mosi = 14, .sclk = 13, .cs = 15, .dc = 16, .reset = 17, .busy = 18,
                         .power_enable = 47};
+        // Y measured mirrored: the bottom right key reads x 370..391, y 43..88.
         touch_pins = {.reset = 41, .interrupt = 21, .power_enable = 42,
-                      .power_active_high = true};
+                      .power_active_high = true, .flip_y = true};
         sd_pins = {.bus = SdBus::kSpi, .clk = 13, .cmd = 14, .d0 = 12, .cs = 8, .detect = 11,
                    .power_enable = 10, .power_active_high = true};
         power_pins = {.charger_status = 40, .charger_status_active_low = true,

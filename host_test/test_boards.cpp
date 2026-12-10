@@ -98,6 +98,10 @@ void test_boards_sticky(void) {
     TEST_ASSERT_EQUAL_INT(8, kSticky.sd_pins.cs);
     // One bus: the panel's lines and the card's MISO; mounted after the panel.
     TEST_ASSERT_TRUE(boards::SdSharesDisplayBus(kSticky));
+    TEST_ASSERT_TRUE(kSticky.touch_pins.flip_y);  // measured: y 0 at the bottom
+    TEST_ASSERT_FALSE(kSticky.touch_pins.flip_x);
+    TEST_ASSERT_FALSE(kX4.touch_pins.flip_x);
+    TEST_ASSERT_FALSE(kX4.touch_pins.flip_y);
     TEST_ASSERT_EQUAL_INT(14, boards::SpiBus(kSticky).mosi);
     TEST_ASSERT_EQUAL_INT(13, boards::SpiBus(kSticky).sclk);
     TEST_ASSERT_EQUAL_INT(12, boards::SpiBus(kSticky).miso);
