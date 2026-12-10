@@ -63,6 +63,23 @@ void test_sd_detect_filter(void) {
     TEST_ASSERT_FALSE(f.In());
 }
 
+void test_sd_next_probe(void) {
+    using sd_card::NextProbe;
+    using sd_card::Outcome;
+    using sd_card::Probe;
+    // A mounted card: CMD13 at every poll.
+    TEST_ASSERT_EQUAL(Probe::kStatus, NextProbe(true, false, Outcome::kOk));
+    // The card reader has it: hands off, mounted or not.
+    TEST_ASSERT_EQUAL(Probe::kNone, NextProbe(false, true, Outcome::kOk));
+    TEST_ASSERT_EQUAL(Probe::kNone, NextProbe(true, true, Outcome::kOk));
+    // An empty slot (none at boot, or pulled out): looked at.
+    TEST_ASSERT_EQUAL(Probe::kLook, NextProbe(false, false, Outcome::kNoAnswer));
+    TEST_ASSERT_EQUAL(Probe::kLook, NextProbe(false, false, Outcome::kNoCard));
+    // A card that answered but did not mount: left to `sd mount`.
+    TEST_ASSERT_EQUAL(Probe::kNone, NextProbe(false, false, Outcome::kNoFilesystem));
+    TEST_ASSERT_EQUAL(Probe::kNone, NextProbe(false, false, Outcome::kFailed));
+}
+
 void AssertJoin(const char *rel, const char *expected) {
     char out[64];
     TEST_ASSERT_TRUE_MESSAGE(sd_card::JoinPath("/sdcard", rel, out, sizeof out), rel);
@@ -114,6 +131,7 @@ void RegisterSdTests(void) {
     RUN_TEST(test_sd_attempt_clock);
     RUN_TEST(test_sd_retry);
     RUN_TEST(test_sd_detect_filter);
+    RUN_TEST(test_sd_next_probe);
     RUN_TEST(test_sd_join_path);
     RUN_TEST(test_sd_join_path_refuses);
     RUN_TEST(test_sd_format_bytes);

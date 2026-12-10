@@ -5,8 +5,9 @@
 // mounted after epd::Init). Mounted once at boot; never formatted: the card
 // holds the reader's books too. A card-detect line (Sticky) is read before
 // mounting and then watched (a task): a card put in is mounted, one pulled
-// out unmounted. Without it (X4 Pro) a card pulled out shows up as I/O
-// errors.
+// out unmounted. Without it (X4 Pro) the same task polls the card itself
+// (sd_policy.h NextProbe): CMD13 to a mounted card, a quiet mount attempt
+// at an empty slot.
 
 #include <cstdint>
 
@@ -26,7 +27,7 @@ esp_err_t Init();
 bool Mounted();
 Outcome Status();
 
-// Called from the card-detect watcher (task stack 4 KB): false before the
+// Called from the card watcher (task stack 4 KB): false before the
 // unmount of a card pulled out, true after a card put in was mounted (or
 // failed to: Mounted() says). Set at boot.
 void SetChangeHook(void (*hook)(bool in));

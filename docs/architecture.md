@@ -278,6 +278,12 @@ No card-detect line (X4 Pro). Console `sd` (read-only), `sd mount` (again, as at
 boot), `[sd card]` in `hwinfo`. `Lend` / `TakeBack`: the card reader (USB).
 Measured: the stock 16 GB card mounts on the first attempt at 40 MHz, ~1 s
 of boot.
+No card-detect line (X4 Pro): the same `sd_watch` task polls the card every
+5 s (`NextProbe`, pure): CMD13 to a mounted card (no answer twice 200 ms
+apart: out, as on the Sticky), one quiet mount attempt at an empty slot
+(none at boot or pulled out; no answer: power and lines off again), nothing
+while lent or after a card answered without mounting (`sd mount`). The
+driver's own log tags are muted for the probes.
 Sticky: SPI (`sdspi`) on the panel's SPI2 (`devices/spi_bus`; the panel holds
 the bus per CS pulse), mounted after `epd::Init`; 20 MHz twice, then 10 MHz;
 only CS and MISO driven low in the power cycle; card detect read first (none:

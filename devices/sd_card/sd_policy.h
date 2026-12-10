@@ -75,6 +75,33 @@ private:
     int count_ = 0;
 };
 
+// Without a card-detect line (X4 Pro) the card itself is polled every
+// kProbePollMs: a mounted one is asked for its status (CMD13), no answer
+// twice kProbeRetryMs apart and it is out; one that did not answer (none at
+// boot, or pulled out) is looked for with a quiet mount attempt.
+inline constexpr uint32_t kProbePollMs = 5000;
+inline constexpr uint32_t kProbeRetryMs = 200;
+
+enum class Probe : uint8_t {
+    kNone,    // nothing to ask
+    kStatus,  // CMD13 to the mounted card
+    kLook,    // one quiet mount attempt
+};
+
+// A poll: the card `mounted`, `lent` to a USB host (the card reader has it:
+// hands off), the last mount outcome `last`. A card that answered but did
+// not mount (no FAT, failing) is left to `sd mount`: a look would
+// power-cycle it at every poll.
+constexpr Probe NextProbe(bool mounted, bool lent, Outcome last) {
+    if (lent) {
+        return Probe::kNone;
+    }
+    if (mounted) {
+        return Probe::kStatus;
+    }
+    return last == Outcome::kNoAnswer || last == Outcome::kNoCard ? Probe::kLook : Probe::kNone;
+}
+
 constexpr const char *Name(Outcome o) {
     switch (o) {
         case Outcome::kOk: return "mounted";

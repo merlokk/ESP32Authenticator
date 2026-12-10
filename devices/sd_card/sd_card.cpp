@@ -163,7 +163,34 @@ bool CardIn() {
     return pin == boards::kNoPin || gpio_get_level(Gpio(pin)) == 0;
 }
 
-Outcome Attempt(int i) {
+// The driver's own errors off for a look at an empty slot (every poll
+// without a card) and for CMD13 to a card that may be gone, the levels put back after.
+class QuietLogs {
+public:
+    QuietLogs() {
+        for (size_t i = 0; i < kCount; ++i) {
+            levels_[i] = esp_log_level_get(kTags[i]);
+            esp_log_level_set(kTags[i], ESP_LOG_NONE);
+        }
+    }
+    ~QuietLogs() {
+        for (size_t i = 0; i < kCount; ++i) {
+            esp_log_level_set(kTags[i], levels_[i]);
+        }
+    }
+    QuietLogs(const QuietLogs &) = delete;
+    QuietLogs &operator=(const QuietLogs &) = delete;
+
+private:
+    static constexpr const char *kTags[] = {"sdmmc_req",    "sdmmc_cmd",     "sdmmc_init",
+                                            "sdmmc_common", "sdmmc_sd",      "sdmmc_periph",
+                                            "SD_HOST",      "SD_TRANS",      "vfs_fat_sdmmc",
+                                            "diskio_sdmmc"};
+    static constexpr size_t kCount = sizeof kTags / sizeof kTags[0];
+    esp_log_level_t levels_[kCount] = {};
+};
+
+Outcome Attempt(int i, bool quiet = false) {
     PowerCycle();
     const uint32_t khz = AttemptKhz(Spi(), i);
 
@@ -186,17 +213,23 @@ Outcome Attempt(int i) {
         err = ReadSectorZero(c);
         if (err != ESP_OK) {
             esp_vfs_fat_sdcard_unmount(kBasePath, c);
-            ESP_LOGW(TAG, "attempt %d: sector 0: %s", i + 1, esp_err_to_name(err));
+            if (!quiet) {
+                ESP_LOGW(TAG, "attempt %d: sector 0: %s", i + 1, esp_err_to_name(err));
+            }
             return Outcome::kFailed;
         }
         card = c;
         card_khz = khz;
         return Outcome::kOk;
     }
-    ESP_LOGW(TAG, "attempt %d at %u kHz: %s", i + 1, static_cast<unsigned>(khz),
-             esp_err_to_name(err));
+    if (!quiet) {
+        ESP_LOGW(TAG, "attempt %d at %u kHz: %s", i + 1, static_cast<unsigned>(khz),
+                 esp_err_to_name(err));
+    }
     return Classify(err);
 }
+
+void LogMounted();
 
 // The mount plan (sd_policy.h): attempts, each after a power cycle.
 esp_err_t Mount() {
@@ -223,13 +256,17 @@ esp_err_t Mount() {
         ESP_LOGW(TAG, "%s", Name(status));
         return ESP_FAIL;
     }
+    LogMounted();
+    return ESP_OK;
+}
+
+void LogMounted() {
     Info info = {};
     GetInfo(&info);
     char size[16];
     FormatBytes(info.bytes, size, sizeof size);
     ESP_LOGI(TAG, "%s %s at %s, %u kHz", info.name, size, kBasePath,
              static_cast<unsigned>(info.khz));
-    return ESP_OK;
 }
 
 // The card gone: FAT off (open files fail from here), the power off.
@@ -240,6 +277,9 @@ void Unmount() {
     }
     status = Outcome::kNoCard;
     Power(false);
+    if (!Spi()) {
+        BusLow();  // a card put in later starts unpowered
+    }
     ESP_LOGW(TAG, "card out: unmounted");
 }
 
@@ -270,6 +310,76 @@ void Watch(void *) {
     }
 }
 
+// An empty slot, looked at (under the lock): one quiet attempt. No answer:
+// the power and the lines off again, false. A card mounted, or one that
+// answers (mounted then with the whole plan, logged): true.
+bool Look() {
+    Outcome o;
+    {
+        QuietLogs quiet;
+        o = Attempt(0, true);
+    }
+    if (o == Outcome::kOk) {
+        status = o;
+        LogMounted();
+        return true;
+    }
+    if (o == Outcome::kNoAnswer) {
+        BusLow();
+        Power(false);
+        return false;
+    }
+    ESP_LOGI(TAG, "a card answers (%s): mounting", Name(o));
+    Mount();
+    return true;
+}
+
+// CMD13, asked again once after kProbeRetryMs (under the lock).
+bool Answers() {
+    QuietLogs quiet;
+    if (sdmmc_get_status(card) == ESP_OK) {
+        return true;
+    }
+    vTaskDelay(pdMS_TO_TICKS(kProbeRetryMs));
+    return sdmmc_get_status(card) == ESP_OK;
+}
+
+// No card-detect line (X4 Pro): the card itself polled (sd_policy.h
+// NextProbe). A mounted card that stops answering CMD13 is out: the hook
+// first, then the unmount; an empty slot is looked at.
+void Poll(void *) {
+    for (;;) {
+        vTaskDelay(pdMS_TO_TICKS(kProbePollMs));
+        bool out = false;
+        bool in = false;
+        {
+            Guard guard;
+            switch (NextProbe(card != nullptr, lent != nullptr, status)) {
+                case Probe::kStatus:
+                    out = !Answers();
+                    break;
+                case Probe::kLook:
+                    in = Look();
+                    break;
+                case Probe::kNone:
+                    break;
+            }
+        }
+        if (out) {
+            ESP_LOGW(TAG, "the card does not answer: out");
+            if (change_hook != nullptr) change_hook(false);
+            Guard guard;
+            if (card != nullptr) {
+                Unmount();
+            }
+        }
+        if (in) {
+            ESP_LOGI(TAG, "card in");
+            if (change_hook != nullptr) change_hook(true);
+        }
+    }
+}
+
 }  // namespace
 
 esp_err_t Init() {
@@ -285,9 +395,12 @@ esp_err_t Init() {
         vTaskDelay(pdMS_TO_TICKS(1));
     }
     const esp_err_t err = Mount();
+    // Mount / unmount and the change hook (vault::Lock) run here: the line
+    // watched, or without one (SDMMC) the card itself polled.
     if (detect != boards::kNoPin) {
-        // Mount / unmount and the change hook (vault::Lock) run here.
         xTaskCreate(Watch, "sd_watch", 4096, nullptr, 2, nullptr);
+    } else if (!Spi()) {
+        xTaskCreate(Poll, "sd_watch", 4096, nullptr, 2, nullptr);
     }
     return err;
 }
