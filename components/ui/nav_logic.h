@@ -92,9 +92,10 @@ class Nav {
     constexpr uint8_t fido_pages() const { return fido_pages_; }
     // Settings' page (settings_logic.h Page; 0 the main one).
     constexpr uint8_t settings_page() const { return settings_page_; }
-    // The main Settings page's page (settings::kMainPages), kept while a row's
-    // page is open.
+    // The main Settings page's page (of settings_pages(): settings::MainRows),
+    // kept while a row's page is open.
     constexpr uint8_t settings_main() const { return settings_main_; }
+    constexpr uint8_t settings_pages() const { return settings_pages_; }
     // The bar under the list: the main Settings page's too.
     constexpr bool SettingsPaged() const { return mode_ == Mode::kSettings && settings_page_ == 0; }
 
@@ -120,6 +121,14 @@ class Nav {
     }
 
     // The FIDO2 list's page count; its page stays inside. True when it moved.
+    // The main Settings page's pages (the board's: settings::MainRows::pages).
+    constexpr void SetSettingsPages(uint8_t n) {
+        settings_pages_ = n < 1 ? 1 : n;
+        if (settings_main_ >= settings_pages_) {
+            settings_main_ = 0;
+        }
+    }
+
     constexpr bool SetFidoPages(uint8_t n) {
         fido_pages_ = n < 1 ? 1 : n;
         const bool moved = fido_page_ >= fido_pages_;
@@ -136,7 +145,7 @@ class Nav {
     // page in the middle does nothing). True when it changed.
     constexpr bool Tab(uint8_t index) {
         if (SettingsPaged()) {
-            return (index == 0 || index == kFidoBar - 1) &&
+            return settings_pages_ > 1 && (index == 0 || index == kFidoBar - 1) &&
                    Apply(index == 0 ? Input::kLeft : Input::kRight);
         }
         if (mode_ == Mode::kFido) {
@@ -178,7 +187,10 @@ class Nav {
             return changed;
         }
         if (SettingsPaged()) {
-            settings_main_ = Flip(settings_main_, settings::kMainPages, in);
+            if (settings_pages_ < 2) {
+                return false;
+            }
+            settings_main_ = Flip(settings_main_, settings_pages_, in);
             return true;
         }
         if (mode_ == Mode::kFido) {
@@ -276,6 +288,7 @@ class Nav {
     uint8_t fido_pages_ = 1;
     uint8_t settings_page_ = 0;
     uint8_t settings_main_ = 0;
+    uint8_t settings_pages_ = settings::MainFor({}).pages();
 };
 
 }  // namespace ui::nav

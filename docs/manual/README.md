@@ -375,10 +375,11 @@ The same screens and settings, with these differences:
 - Buttons: **Up** and **Down** do what Left and Right do, **Power** as on the
   X4 Pro, **Reset** in the small hole. No Home key: what Home does here is
   done by the back arrow, a swipe, Up (allow) or Down (reject).
-- No frontlight (Settings shows *none on this board*); Power x2 does nothing.
+- No frontlight: Settings has no frontlight block and Display no *Light off
+  after*; Power x2 does nothing.
 - USB-C charges and carries the service console only: no FIDO2 over the
-  cable and no SD card reader (Settings > USB keeps *Serial/JTAG*). FIDO2
-  works over Bluetooth.
+  cable and no SD card reader, so Settings has no USB page (and fits on one
+  page). FIDO2 works over Bluetooth.
 - Two beeps when a site waits for the key's button.
 - Bluetooth name: *ESP32 Auth Sticky* (the X4 Pro: *ESP32 Auth X4Pro*).
 

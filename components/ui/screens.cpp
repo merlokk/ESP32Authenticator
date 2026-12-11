@@ -24,6 +24,7 @@
 #include "nav_logic.h"
 #include "passgen_words.h"
 #include "status_logic.h"
+#include "board.h"
 #include "codes.h"
 #include "dialog.h"
 #include "ui.h"
@@ -59,6 +60,10 @@ constexpr int32_t kRight = kWidth - kInsetRight;
 constexpr int32_t kRowWidth = kRight - kLeft;
 constexpr int32_t kContentTop = kInsetTop + kBarHeight;
 constexpr int32_t kContentBottom = kHeight - kInsetBottom - kTabHeight;
+
+// What Settings shows: the board's (no frontlight or native USB on the Sticky).
+constexpr settings::Features kFeatures{boards::kBoard.has_frontlight, boards::kBoard.has_native_usb};
+constexpr settings::MainRows kMainRows = settings::MainFor(kFeatures);
 constexpr int32_t kScreenBottom = kHeight - kInsetBottom;  // no tabs (Settings, FIDO2)
 // Over the rows, under the status bar: what a tap in each quarter does.
 constexpr int32_t kHintHeight = 34;
@@ -929,8 +934,8 @@ void SettingsText(settings::Page page, char *out, size_t size) {
         return;
     }
     size_t used = 0;
-    for (const settings::Page p : settings::kRows) {
-        settings_hooks->describe(p, true, out + used, size - used);
+    for (uint8_t i = 0; i < kMainRows.count; ++i) {
+        settings_hooks->describe(kMainRows.row[i], true, out + used, size - used);
         used += strlen(out + used);
         if (used + 2 < size) {
             out[used++] = '\n';
@@ -1121,17 +1126,17 @@ void ShowSettingsMain() {
     lv_label_set_text(mark, "?");
     lv_obj_center(mark);
     const uint8_t page = nav_state.settings_main();
-    int32_t y = kTitleHeight + (page == 0 ? AddLight(kTitleHeight) : 0) + 12;
+    int32_t y = kTitleHeight + (page == 0 && kFeatures.frontlight ? AddLight(kTitleHeight) : 0) + 12;
     char summary[48];
     char unused[2];
-    for (uint8_t i = settings::RowsBegin(page); i < settings::RowsEnd(page); ++i, y += kMenuRow) {
+    for (uint8_t i = kMainRows.begin(page); i < kMainRows.end(page); ++i, y += kMenuRow) {
         lv_obj_t *row = Panel(content, y, kMenuRow);
         lv_obj_add_flag(row, LV_OBJ_FLAG_CLICKABLE);
         lv_obj_set_style_border_width(row, 1, 0);
         lv_obj_add_event_cb(row, OnSettingsRow, LV_EVENT_CLICKED,
-                            reinterpret_cast<void *>(static_cast<uintptr_t>(settings::kRows[i])));
+                            reinterpret_cast<void *>(static_cast<uintptr_t>(kMainRows.row[i])));
         lv_obj_t *name = Label(row, &lv_font_montserrat_28);
-        lv_label_set_text(name, settings::Title(settings::kRows[i]));
+        lv_label_set_text(name, settings::Title(kMainRows.row[i]));
         lv_obj_set_pos(name, 12, (kMenuRow - 34) / 2);
         lv_obj_t *more = Label(row, &lv_font_montserrat_24);
         lv_label_set_text(more, LV_SYMBOL_RIGHT);
@@ -2390,7 +2395,7 @@ int32_t SettingRows(settings::Page page, int32_t y) {
     char text[48];
     for (uint8_t i = 0; i < display_view::kSettingCount; ++i) {
         const display_view::Setting s = display_view::kSettings[i];
-        if (display_view::PageOf(s) != page) {
+        if (display_view::PageOf(s) != page || !display_view::Shown(s, kFeatures)) {
             continue;
         }
         display_view::Label(s, display_shown.value[i], text, sizeof text);
@@ -2430,9 +2435,7 @@ void ShowDisplay(settings::Page page) {
         lv_obj_t *help = Label(content, &lv_font_montserrat_20);
         lv_label_set_long_mode(help, LV_LABEL_LONG_MODE_WRAP);
         lv_obj_set_width(help, kRowWidth - 24);
-        lv_label_set_text(help,
-                          "The Power button: twice, the frontlight; three times, off and locked "
-                          "(the PIN at the wake); held, off.");
+        lv_label_set_text(help, settings::PowerButtonHelp(kFeatures));
         lv_obj_set_pos(help, 12, y + 12);
         lv_obj_t *off = AskButton(content, kRowWidth - 48, "Power off");
         lv_obj_align(off, LV_ALIGN_BOTTOM_MID, 0, -16);
@@ -4264,7 +4267,11 @@ void ShowTabs() {
         return;
     }
     if (nav_state.SettingsPaged()) {
-        ShowPageBar(nav_state.settings_main(), settings::kMainPages);
+        if (nav_state.settings_pages() > 1) {
+            ShowPageBar(nav_state.settings_main(), nav_state.settings_pages());
+        } else {
+            lv_obj_add_flag(tabs, LV_OBJ_FLAG_HIDDEN);
+        }
         return;
     }
     if (nav_state.mode() == nav::Mode::kGen) {
@@ -5093,6 +5100,7 @@ void Poll(lv_timer_t *) {
 
 // From ui.cpp, under Lock: on the screen shown at boot.
 void StartScreens() {
+    nav_state.SetSettingsPages(kMainRows.pages());
     inputs = xQueueCreateStatic(kQueueDepth, 1, inputs_buffer, &inputs_storage);
     jobs = xQueueCreateStatic(sizeof jobs_buffer / sizeof(Job), sizeof(Job), jobs_buffer,
                               &jobs_storage);

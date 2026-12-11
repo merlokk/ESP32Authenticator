@@ -509,7 +509,14 @@ void DescribeUsb(bool summary, char *out, size_t size) {
 
 void DescribeDisplay(bool summary, char *out, size_t size) {
     const uint16_t off = config::Get().frontlight.off_minutes;
-    if (summary) {
+    if (summary && !boards::kBoard.has_frontlight) {  // no light timers: the refreshes
+        const uint16_t fast = config::Get().display.fast_refreshes;
+        if (fast == 0) {
+            snprintf(out, size, "always full");
+        } else {
+            snprintf(out, size, "full after %u fast", static_cast<unsigned>(fast));
+        }
+    } else if (summary) {
         if (off == 0) {
             snprintf(out, size, "light never off");
         } else {

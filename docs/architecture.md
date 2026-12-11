@@ -18,7 +18,7 @@ Target and status. Screen design and the open questions: [x4-design.md](x4-desig
 | Sync with the authentication server (`vault.bin`, `fido.bin`), conflicts resolved by hand | done (Settings > Server > Sync, console `server sync`) |
 | Authentication server (`auth.merlokk.com`): registration, sign-in with the device's TOTP | device side done (Settings > Server, console `server`); the server is being written |
 | X4 Pro screen: status bar, credential list, pages, settings | status bar, the password list (pages, typing, TOTP), swipes, PIN pad, the U2F / FIDO2 list, Settings done |
-| Settings: frontlight, Wi-Fi | on the screen: frontlight, Wi-Fi (and the web site), Bluetooth, Server, Security, USB, Display (touch calibration), Power, date & time, about (two pages), Help (the "?" in the title: what the buttons do); also the console and the site |
+| Settings: frontlight, Wi-Fi | on the screen: frontlight, Wi-Fi (and the web site), Bluetooth, Server, Security, USB, Display (touch calibration), Power, date & time, about (two pages; the Sticky: no frontlight or USB, one page), Help (the "?" in the title: what the buttons do); also the console and the site |
 | Time: SNTP, zones, clock | done |
 | Battery: voltage, level, charging | done (CW2017 + charger STAT, console `battery`, BLE Battery Level, the status bar) |
 | Wi-Fi, configuration site, console | done |
@@ -373,7 +373,9 @@ Left / Right pressed flip the pages (round), Home: page 1 (`ui::Navigate`,
 queued from the keypad task; nothing under the PIN pad or while FIDO2
 waits). The touch reports the finger's moves too: a swipe down from the top
 quarter opens Settings (the frontlight, then a row per page, two pages of
-them flipped by Left / Right; `settings_logic.h`, the
+them flipped by Left / Right; the board's `settings::Features`: no frontlight,
+no block or light timers; no native USB, no USB row; the Sticky's fit one
+page; `settings_logic.h`, the
 texts and actions from `main.cpp` through `ui::SettingsHooks`; the Wi-Fi
 window: `wifi_view_logic.h`, `ui::WifiHooks`, the scan and the saves in the
 ui's own task; Bluetooth: `ble_view_logic.h`, `ui::BleHooks`; USB, Display

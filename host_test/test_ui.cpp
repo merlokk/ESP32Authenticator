@@ -690,11 +690,49 @@ void test_settings_pages(void) {
     TEST_ASSERT_TRUE(st::kRows[2] == st::Page::kServer);
     TEST_ASSERT_TRUE(st::kRows[4] == st::Page::kUsb);
     TEST_ASSERT_TRUE(st::kRows[8] == st::Page::kAbout);
-    // Two pages: the frontlight and 7 rows, then the rest.
-    TEST_ASSERT_EQUAL_UINT8(0, st::RowsBegin(0));
-    TEST_ASSERT_EQUAL_UINT8(7, st::RowsEnd(0));
-    TEST_ASSERT_EQUAL_UINT8(7, st::RowsBegin(1));
-    TEST_ASSERT_EQUAL_UINT8(9, st::RowsEnd(1));
+    // X4 Pro: two pages, the frontlight and 7 rows, then the rest.
+    constexpr st::MainRows x4 = st::MainFor({});
+    TEST_ASSERT_EQUAL_UINT8(9, x4.count);
+    TEST_ASSERT_EQUAL_UINT8(2, x4.pages());
+    TEST_ASSERT_EQUAL_UINT8(0, x4.begin(0));
+    TEST_ASSERT_EQUAL_UINT8(7, x4.end(0));
+    TEST_ASSERT_EQUAL_UINT8(7, x4.begin(1));
+    TEST_ASSERT_EQUAL_UINT8(9, x4.end(1));
+    TEST_ASSERT_TRUE(x4.row[4] == st::Page::kUsb);
+    // Sticky: no frontlight, no USB row; the 8 rows on one page.
+    constexpr st::MainRows sticky = st::MainFor({.frontlight = false, .usb = false});
+    TEST_ASSERT_EQUAL_UINT8(8, sticky.count);
+    TEST_ASSERT_EQUAL_UINT8(1, sticky.pages());
+    TEST_ASSERT_EQUAL_UINT8(0, sticky.begin(0));
+    TEST_ASSERT_EQUAL_UINT8(8, sticky.end(0));
+    TEST_ASSERT_TRUE(sticky.row[4] == st::Page::kDisplay);
+    for (uint8_t i = 0; i < sticky.count; ++i) {
+        TEST_ASSERT_TRUE(sticky.row[i] != st::Page::kUsb);
+    }
+    // A frontlight but no USB: still two pages under the light.
+    constexpr st::MainRows light_only = st::MainFor({.frontlight = true, .usb = false});
+    TEST_ASSERT_EQUAL_UINT8(2, light_only.pages());
+    TEST_ASSERT_EQUAL_UINT8(8, light_only.end(1));
+    TEST_ASSERT_NOT_NULL(strstr(st::PowerButtonHelp({}), "frontlight"));
+    TEST_ASSERT_NULL(strstr(st::PowerButtonHelp({.frontlight = false, .usb = false}), "frontlight"));
+    // The rows' settings the Sticky lacks.
+    namespace dv = ui::display_view;
+    constexpr st::Features kSticky{.frontlight = false, .usb = false};
+    TEST_ASSERT_FALSE(dv::Shown(dv::Setting::kLightOff, kSticky));
+    TEST_ASSERT_FALSE(dv::Shown(dv::Setting::kLightOffUsb, kSticky));
+    TEST_ASSERT_FALSE(dv::Shown(dv::Setting::kUsb, kSticky));
+    TEST_ASSERT_TRUE(dv::Shown(dv::Setting::kWallpaper, kSticky));
+    TEST_ASSERT_TRUE(dv::Shown(dv::Setting::kLightOff, st::Features{}));
+    TEST_ASSERT_TRUE(dv::Shown(dv::Setting::kUsb, st::Features{}));
+    // One page: Left / Right and the bar do nothing.
+    {
+        ui::nav::Nav one;
+        one.SetSettingsPages(sticky.pages());
+        one.Open(Mode::kSettings);
+        TEST_ASSERT_FALSE(one.Apply(ui::nav::Input::kRight));
+        TEST_ASSERT_FALSE(one.Tab(2));
+        TEST_ASSERT_EQUAL_UINT8(0, one.settings_main());
+    }
     TEST_ASSERT_TRUE(st::PageAction(st::Page::kPower) == st::Action::kPowerOff);
     TEST_ASSERT_TRUE(st::PageAction(st::Page::kDisplay) == st::Action::kNone);
     TEST_ASSERT_TRUE(st::IsChoice(st::Page::kSecurityChoice));

@@ -43,6 +43,14 @@ constexpr settings::Page PageOf(Setting s) {
                : settings::Page::kDisplay;
 }
 
+// Whether the board shows the setting's row: the light timers need the
+// frontlight, the USB port's mode native USB.
+constexpr bool Shown(Setting s, const settings::Features &f) {
+    return s == Setting::kLightOff || s == Setting::kLightOffUsb ? f.frontlight
+           : s == Setting::kUsb                                 ? f.usb
+                                                                : true;
+}
+
 // The page of its choices (its back arrow: PageOf).
 constexpr settings::Page ChoicePage(Setting s) {
     return PageOf(s) == settings::Page::kUsb        ? settings::Page::kUsbChoice

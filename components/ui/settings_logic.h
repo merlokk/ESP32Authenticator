@@ -84,18 +84,55 @@ constexpr Page Parent(Page p) {
                                                                     : Page::kMain;
 }
 
-// The main page's rows, in two pages: the frontlight and the first
-// kFirstPageRows, then the rest (Left / Right or the bar under them).
+// The main page's rows, all of them; a board shows those it has (MainFor).
 inline constexpr Page kRows[] = {Page::kWifi,  Page::kBluetooth, Page::kServer,
                                  Page::kSecurity, Page::kUsb,   Page::kDisplay,
                                  Page::kPower, Page::kTime,      Page::kAbout};
 inline constexpr uint8_t kRowCount = sizeof kRows / sizeof kRows[0];
-inline constexpr uint8_t kFirstPageRows = 7;
-inline constexpr uint8_t kMainPages = 2;
+inline constexpr uint8_t kRowsUnderLight = 7;  // the first page's under the frontlight block
+inline constexpr uint8_t kRowsAlone = 9;       // the same without it
 
-// The main page `page`'s rows: kRows[RowsBegin(page) .. RowsEnd(page)).
-constexpr uint8_t RowsBegin(uint8_t page) { return page == 0 ? 0 : kFirstPageRows; }
-constexpr uint8_t RowsEnd(uint8_t page) { return page == 0 ? kFirstPageRows : kRowCount; }
+// What the board has (boards::Board): no frontlight, no frontlight block or
+// light timers; no native USB, no USB row (its modes need it).
+struct Features {
+    bool frontlight = true;
+    bool usb = true;
+};
+
+constexpr bool Shown(Page p, const Features &f) { return p != Page::kUsb || f.usb; }
+
+// The main page's rows for a board, in one or two pages (Left / Right or the
+// bar under them): row[begin(page) .. end(page)).
+struct MainRows {
+    Page row[kRowCount] = {};
+    uint8_t count = 0;
+    uint8_t first_page = 0;  // the rows on page 0
+
+    constexpr uint8_t pages() const { return count > first_page ? 2 : 1; }
+    constexpr uint8_t begin(uint8_t page) const { return page == 0 ? 0 : first_page; }
+    constexpr uint8_t end(uint8_t page) const {
+        return page == 0 && count > first_page ? first_page : count;
+    }
+};
+
+constexpr MainRows MainFor(const Features &f) {
+    MainRows m;
+    for (const Page p : kRows) {
+        if (Shown(p, f)) {
+            m.row[m.count++] = p;
+        }
+    }
+    m.first_page = f.frontlight ? kRowsUnderLight : kRowsAlone;
+    return m;
+}
+
+// The Power page's line about the Power button.
+constexpr const char *PowerButtonHelp(const Features &f) {
+    return f.frontlight ? "The Power button: twice, the frontlight; three times, off and locked "
+                          "(the PIN at the wake); held, off."
+                        : "The Power button: three times, off and locked (the PIN at the "
+                          "wake); held, off.";
+}
 
 // The choice pages (one setting's choices, display_view.h).
 constexpr bool IsChoice(Page p) {
