@@ -140,8 +140,10 @@ on our unit 2026-11-29: console, SSD1677 (detected as the default: FLG reads
 - Battery: done, the BQ27220 read only (firmware 0x2002, sealed; our unit: 750
   of 750 mAh, design 7500 raw: x10 for R46); USB present (GPIO9, a plain
   input) read: `battery`, and USB power for the idle time.
-- Display: SSD1677 (ours: FLG / VER read 0xff, 0x00 with no microSD in: the
-  data line is shared; both are SSD1677, works) or SSD2677: driver
+- Display: SSD1677 on ours. The probe reads nothing there (FLG / VER 0xff,
+  0x00 with no microSD in: the data line is shared), so the default SSD1677
+  driver runs, and it draws: an SSD2677 takes UC81xx-style commands (PSR,
+  DTM1, 0x12) and would show nothing. SSD2677: driver
   written from Seeed's `ssd2677.c` (found by VER byte 0 = 0x07; 2 bits a
   pixel, temperature waveforms, grey), not yet seen on a unit: the row order
   (bottom first) is derived, check `epd test edges` on one.
