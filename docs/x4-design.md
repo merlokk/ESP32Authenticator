@@ -3,7 +3,7 @@
 Target design for the XTEINK X4 Pro (e-ink 480x800 portrait, 1-bit, GT911
 touch, Left / Right / Power buttons, frontlight, microSD). Status per function:
 [architecture.md](architecture.md#functionality).
-The reTerminal Sticky (in progress) has the same 800x480 grid on 3.97", Up / Down /
+The reTerminal Sticky has the same 800x480 grid on 3.97", Up / Down /
 Power buttons, no Home key or frontlight, FIDO2 over BLE only:
 [hardware-sticky.md](hardware-sticky.md#porting).
 

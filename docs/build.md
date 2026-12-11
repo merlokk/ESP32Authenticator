@@ -32,7 +32,7 @@ idf.py -B build-sticky -DAUTH_BOARD=sticky build   # another board: its own dire
   `sdkconfig.defaults.<board>` (the Sticky: console on UART0) gets
   `sdkconfig.defaults` + it, its `sdkconfig` in the build directory.
 - Dev board: bare ESP32-S3 (8 MB octal PSRAM, 16 MB flash) on USB Serial/JTAG.
-- reTerminal Sticky (`sticky`, firmware not finished): USB-C is a CH343P UART
+- reTerminal Sticky (`sticky`): USB-C is a CH343P UART
   bridge (no native USB): `idf.py -B build-sticky -p COM4 flash`, the console
   on UART0 at 115200 (`utils/` work as on USB); first install over the stock
   firmware: erase our NVS and SPIFFS first (`erase-region 0x9000 0x5000`,

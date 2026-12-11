@@ -2,7 +2,7 @@
 
 Second target board: a 3.97" e-ink ESP32-S3 terminal with touch, three
 buttons, sensors and magnets. The board class exists (`devices/boards/sticky.h`,
-`BoardId::kSticky` builds); what is still missing is under [Porting](#porting). From the schematic (Rev 01,
+`BoardId::kSticky`); the port is done, its limits under [Porting](#porting). From the schematic (Rev 01,
 2026-06-05), Seeed's docs and its ESP-IDF example (see [Sources](#sources));
 checked on our unit since 2026-11-29 where it says so.
 
@@ -135,8 +135,7 @@ with active-high power; PCF8563 on the BM8563 driver (first tick 0.5078 s, not
 the SD CS high before the panel starts; the console on UART0 (CH343P,
 `sdkconfig.defaults.sticky`, no `usb::Init`: `has_native_usb` false). Flashed
 on our unit 2026-11-29: console, SSD1677 (detected as the default: FLG reads
-0xff), GT911, the three buttons, PCF8563, charging on GPIO40 work. Still
-needed:
+0xff), GT911, the three buttons, PCF8563, charging on GPIO40 work. The rest:
 
 - Battery: done, the BQ27220 read only (firmware 0x2002, sealed; our unit: 750
   of 750 mAh, design 7500 raw: x10 for R46); USB present (GPIO9, a plain

@@ -2,7 +2,7 @@
 # and puts the app images (the ones OTA takes) and their SHA-256 into the GitHub
 # release of that tag:
 #   esp32-authenticator-<board>-<tag>.bin, esp32-authenticator-<board>-<tag>.bin.sha256
-# Boards: x4pro, sticky (the Sticky's firmware is not finished: docs/hardware-sticky.md).
+# Boards: x4pro, sticky (docs/hardware-sticky.md).
 
 name: Release
 

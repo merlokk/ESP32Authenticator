@@ -1,7 +1,7 @@
 # ESP32Authenticator
 
 Hardware authenticator built on the **XTEINK X4 Pro Pocket eReader** (ESP32-S3).
-Second board in progress: **Seeed reTerminal Sticky** (ESP32-S3, board class
+Second board: **Seeed reTerminal Sticky** (ESP32-S3, board class
 `devices/boards/sticky.h`, [hardware-sticky.md](docs/hardware-sticky.md)).
 Firmware: C/C++ on **ESP-IDF**.
 
