@@ -132,7 +132,8 @@ From [X4Pro-001](https://github.com/jglerner/XTEink-Lab-X4-Pro/blob/main/docs/X4
 
 ## Installing this firmware
 
-From CrossPoint: `build/esp32-authenticator.bin` on the SD card, Settings >
+From CrossPoint: the release's `esp32-authenticator-x4pro-<tag>.bin` (or
+`build/esp32-authenticator.bin`) on the SD card, Settings >
 System > SD Card Firmware Update. Without taking the card out:
 [X4ProAirFlash](https://github.com/jglerner/XTEink-Lab-X4-Pro/blob/main/docs/X4Pro-003%20-%20X4ProAirFlash.md)
 (`POST http://<device>/upload?path=/` to CrossPoint's web server, saved as

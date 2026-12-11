@@ -267,6 +267,9 @@ copy opens only with that PIN.
 Open the site, then **Device** > **Firmware update**. The device must be
 unlocked (PIN) and *Changes from the site* on.
 
+The file is the release's `esp32-authenticator-x4pro-<version>.bin` (X4 Pro)
+or `esp32-authenticator-sticky-<version>.bin` (reTerminal Sticky).
+
 - **From this computer**: choose the `.bin`, tap **Upload and install**
   twice.
 - **From the SD card**: copy the file to the card's root as

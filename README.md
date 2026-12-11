@@ -1,6 +1,7 @@
 # ESP32Authenticator
 
 Hardware authenticator firmware for the **XTEINK X4 Pro Pocket eReader** (ESP32-S3, ESP-IDF).
+Release file: `esp32-authenticator-x4pro-<tag>.bin`.
 
 Second board: **Seeed reTerminal Sticky**. Its firmware is built and released
 (`esp32-authenticator-sticky-<tag>.bin`) and runs on our unit,

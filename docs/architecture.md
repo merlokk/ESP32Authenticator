@@ -835,9 +835,9 @@ account on the authentication server (`config.json` `server.host`).
   signed by the device's key). The access token stays in PSRAM until
   `expires_in` (30 s early: signed in again), never logged; a 401 signs in
   again once.
-- Status: `POST /api/device/status` (`firmware`, `board` `x4pro` / `dev`
-  `sticky`, the board's `id`),
-  `mac`, `wifi`, `ble`, `battery`, `uptime`, `time`, the stores' header
+- Status: `POST /api/device/status` (`firmware`, `board`
+  (the board's `id`: `x4pro` / `sticky` / `dev`), `mac`, `wifi`, `ble`,
+  `battery`, `uptime`, `time`, the stores' header
   versions `passwordsVersion` / `passkeysVersion`, the phrase's `seedId`),
   signed in first. Its
   own task (`server_due`, 4 KB, a look every 5 s): the first once registered
