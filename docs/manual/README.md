@@ -2,14 +2,14 @@
 
 <img src="img/device.jpg" width="300" align="right">
 
-A password manager and a FIDO2 / U2F security key on the XTEINK X4 Pro.
-(The Seeed reTerminal Sticky is being added as a second device.)
-It types logins, passwords and TOTP codes into a computer or a phone as a
+A password manager and a FIDO2 / U2F security key on the XTEINK X4 Pro
+and the Seeed reTerminal Sticky (its differences:
+[reTerminal Sticky](#reterminal-sticky)). It types logins, passwords and TOTP codes into a computer or a phone as a
 Bluetooth keyboard, and signs in to sites as a Bluetooth FIDO2 key.
 
 Buttons: **Left** and **Right** on the side edges, **Home** (the touch key
 under the glass), **Power**, and **Reset** (the small one on the top edge,
-on the right).
+on the right). The screenshots are the X4 Pro's.
 
 <br clear="right">
 
@@ -368,6 +368,20 @@ sign in, U2F), the site and the account(s).
 
 <br clear="right">
 
+## reTerminal Sticky
+
+The same screens and settings, with these differences:
+
+- Buttons: **Up** and **Down** do what Left and Right do, **Power** as on the
+  X4 Pro, **Reset** in the small hole. No Home key: what Home does here is
+  done by the back arrow, a swipe, Up (allow) or Down (reject).
+- No frontlight (Settings shows *none on this board*); Power x2 does nothing.
+- USB-C charges and carries the service console only: no FIDO2 over the
+  cable and no SD card reader (Settings > USB keeps *Serial/JTAG*). FIDO2
+  works over Bluetooth.
+- Two beeps when a site waits for the key's button.
+- Bluetooth name: *ESP32 Auth Sticky* (the X4 Pro: *ESP32 Auth X4Pro*).
+
 ## The SD card
 
 | Path | What |
@@ -383,5 +397,7 @@ sign in, U2F), the site and the account(s).
   and the seed phrase. The phrase is not on the card: keep the words written
   down, or the backup cannot be opened on a new or wiped device.
   Do not edit or delete these files while the device is on.
+- Taking the card out locks the passwords and the FIDO2 keys at once (the
+  X4 Pro notices within 5 s); put it back and type the PIN.
 - The device's settings (`config.json`) are in its own flash, not on the
   card.
